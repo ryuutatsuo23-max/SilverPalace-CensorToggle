@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-NAME = "SilverPalace-CensorToggle-v0.1.0.zip"
+NAME = "SilverPalace-CensorToggle-v0.1.1.zip"
 FILES = ("FadeToggle/Scripts/main.lua", "FadeToggle/Hotkey.txt", "FadeToggle/enabled.txt",
          "README.md", "LICENSE")
 
@@ -17,8 +17,8 @@ def package():
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"Expected a local file at {path}")
         files[name] = path.read_bytes()
-    if files["FadeToggle/Hotkey.txt"].strip() != b"F7":
-        raise ValueError("Restore the default F7 binding before packaging")
+    if files["FadeToggle/Hotkey.txt"].strip() != b"F6":
+        raise ValueError("Restore the default F6 binding before packaging")
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         for name, data in files.items():

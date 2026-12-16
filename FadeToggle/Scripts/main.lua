@@ -1,4 +1,4 @@
--- Silver Palace Fade Toggle 0.1.0 preview. Game-thread only.
+-- Silver Palace Fade Toggle 0.1.1 preview. Game-thread only.
 local function log(s) print("[FadeToggle] " .. tostring(s) .. "\n") end
 local source=debug.getinfo(1,"S").source:gsub("^@",""):gsub("/","\\")
 local dir=source:match("^(.*)\\[^\\]+\\[^\\]+$")
@@ -62,16 +62,16 @@ for _,path in ipairs({"CenteredCamera\\Scripts\\main.lua","CenteredCamera\\enabl
         return
     end
 end
-local binding="F7"
+local binding="F6"
 local keyFile=io.open(dir.."\\Hotkey.txt","rb")
 if keyFile then
     local text=keyFile:read(32) or ""
     keyFile:close()
     text=text:gsub("^\239\187\191","")
     local name=text:upper():match("^%s*(F%d%d?)%s*$")
-    -- F8 belongs to HUD Control, including if this file is shared by mistake.
-    if name and name~="F8" and (name:match("^F[1-9]$") or name:match("^F1[0-2]$")) then binding=name
-    else log("invalid or reserved hotkey, using F7") end
+    -- HUD Control v1.0 defaults to F7 for visibility and F8 for its menu.
+    if name and name~="F7" and name~="F8" and (name:match("^F[1-9]$") or name:match("^F1[0-2]$")) then binding=name
+    else log("invalid or reserved hotkey, using F6") end
 end
 local file=dir.."\\Censor.txt"
 local function preference()
@@ -766,7 +766,7 @@ local function tick()
 end
 local ok,handle=pcall(LoopInGameThreadAfterFrames,1,tick)
 if ok then
-    log("0.1.0 preview, "..binding..", Censor "..(censor=="1" and "on" or "off"))
+    log("0.1.1 preview, "..binding..", Censor "..(censor=="1" and "on" or "off"))
 else
     log("disabled: game thread unavailable "..tostring(handle))
 end
