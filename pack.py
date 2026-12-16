@@ -19,6 +19,10 @@ def package():
         files[name] = path.read_bytes()
     if files["FadeToggle/Hotkey.txt"].strip() != b"F6":
         raise ValueError("Restore the default F6 binding before packaging")
+    return archive_bytes(files)
+
+
+def archive_bytes(files):
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         for name, data in files.items():
@@ -35,14 +39,13 @@ def package():
     return buffer.getvalue()
 
 
-if __name__ == "__main__":
-    data = package()
-    checksum = f"{sha256(data).hexdigest()}  {NAME}\n".encode("ascii")
+def publish(filename, data):
+    checksum = f"{sha256(data).hexdigest()}  {filename}\n".encode("ascii")
     folder = ROOT / "dist"
     if folder.resolve() != folder:
         raise ValueError("Unexpected output directory")
     folder.mkdir(exist_ok=True)
-    for name, content in ((NAME, data), (NAME + ".sha256", checksum)):
+    for name, content in ((filename, data), (filename + ".sha256", checksum)):
         target = folder / name
         if target.resolve() != target or target.is_symlink():
             raise ValueError(f"Unexpected output path {target}")
@@ -53,3 +56,7 @@ if __name__ == "__main__":
             with target.open("xb") as output:
                 output.write(content)
     print(checksum.decode().strip())
+
+
+if __name__ == "__main__":
+    publish(NAME, package())

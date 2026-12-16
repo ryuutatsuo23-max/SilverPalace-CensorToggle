@@ -15,9 +15,18 @@ Your choice saves automatically. Scenery can still fade when it blocks your view
 
 ## Before installing
 
-- Tested on **Silver Palace Global 1.0.1.11, Windows x64**, with a working **UE4SS 4.0.0** setup. The small Lua ZIP requires an existing loader. This unofficial mod can cause crashes or account penalties.
+- The original v0.1.0 toggle was tested in **Silver Palace Global 1.0.1.11, Windows x64** with **UE4SS 4.0.0**. The v0.1.1 hotkey changes and installer have been tested offline. This unofficial mod can cause crashes or account penalties.
 - **Already using Camera+?** Use **Home → Censor** there. The standalone script stops if it finds the standard CenteredCamera script or enable marker, even when its menu switch is off. Choose one version.
 - Disable CameraUnlock and other fade plug-ins, including ASI versions. Check any custom HUD Control bindings before using F6.
+
+## Easy install with UE4SS included
+
+1. Close Silver Palace. Extract the entire **SilverPalace-CensorToggle-v0.1.1-Install.zip** outside the game folder.
+2. Run **Setup.exe** beside its **Files** folder. Confirm the detected game folder or use **Browse**.
+3. Click **Check**, then **Install / update**. Review the files and confirm. Setup keeps existing compatible settings, your custom key and your saved fade choice.
+4. Launch normally. Press **F6** during gameplay to compare the two settings. If you have a custom binding, use the key shown by Setup.
+
+To uninstall, close the game and use **Remove**. It leaves shared UE4SS files, other mods and your preferences installed. Choose one installation method.
 
 ## Install the small Lua ZIP with an existing UE4SS setup
 
@@ -40,7 +49,7 @@ ue4ss/
 
 With the game closed, replace `F6` in `FadeToggle/Hotkey.txt` with a single function key from **F1** through **F12** except **F7** and **F8**. An invalid or reserved key falls back to **F6**. To reset normal fading, delete only `FadeToggle/Censor.txt` while the game is closed. This file appears after the first successful save. It stores `1` for on and `0` for off.
 
-To uninstall, close the game and move **FadeToggle** out of **Mods**. Keep the folder to preserve your choice.
+For a manual install, close the game and move **FadeToggle** out of **Mods**. Keep the folder to preserve your choice.
 
 ## Troubleshooting
 
@@ -50,6 +59,6 @@ To uninstall, close the game and move **FadeToggle** out of **Mods**. Keep the f
 
 ## Source
 
-The installed script is [FadeToggle/Scripts/main.lua](FadeToggle/Scripts/main.lua). Run `python pack.py` with Python 3.10+ to build the ZIP and SHA-256 file in `dist/`. The package contains only the three mod files above, this guide and the [MIT license](LICENSE).
+See [installer build and verification](INSTALLER.md) for the setup ZIP. The installed script is [FadeToggle/Scripts/main.lua](FadeToggle/Scripts/main.lua). Run `python pack.py` with Python 3.10+ to build the small ZIP and SHA-256 file in `dist/`. The package contains only the three mod files above, this guide and the [MIT license](LICENSE).
 
 By DragoHorse. Thanks to the [UE4SS team](https://github.com/UE4SS-RE/RE-UE4SS) and everyone who tested camera fading in Silver Palace.
