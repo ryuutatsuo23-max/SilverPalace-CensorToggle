@@ -33,7 +33,7 @@ For troubleshooting, look for [FadeToggle] in ue4ss\UE4SS.log.
 An incompatible game update or loader can prevent installation.
 
 No Aurora profile or PAK changes are needed. Do not copy Files into
-Aurora. Setup works offline. This build is for local testing.
+Aurora. Setup works offline. Keep the ZIP to remove the toggle later.
 Project and sources
 https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle
 UE4SS runtime and license

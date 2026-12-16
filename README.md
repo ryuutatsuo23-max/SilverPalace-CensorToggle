@@ -2,9 +2,11 @@
 
 Press **F6** during gameplay to switch close-up camera fading on or off. This standalone version of the [Silver Palace Camera+](https://github.com/ryuutatsuo23-max/SilverPalace-CenteredCamera) Censor switch leaves your zoom and camera position alone.
 
-**v0.1.1 local test build** · [Releases](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases) · [Report a problem](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md)
+**[Download v0.1.1 with UE4SS](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.1.1/SilverPalace-CensorToggle-v0.1.1-Install.zip)** · [Small Lua ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.1.1/SilverPalace-CensorToggle-v0.1.1.zip) · [Release notes and checksums](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.1.1) · [Report a problem](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md)
 
-HUD Control v1.0 uses **F7** to hide the HUD and **F8** to open its menu. This version reserves both keys. A saved F7 or F8 now uses F6. Existing custom keys outside that pair still work. For an older v0.1.0 download, change its hotkey file to F6 before playing with HUD Control.
+Choose the installer for automatic setup. Choose the small ZIP if you already have UE4SS 4.0.0 and prefer to copy the files yourself. Both downloads include the same F6 toggle.
+
+HUD Control v1.0 uses **F7** to hide the HUD and **F8** to open its menu. This version reserves both keys. A saved F7 or F8 now uses F6, even if the old key still appears in the file. Existing custom keys outside that pair still work. For an older v0.1.0 download, change its hotkey file to F6 before playing with HUD Control.
 
 | Setting | What you see |
 | --- | --- |
@@ -15,7 +17,7 @@ Your choice saves automatically. Scenery can still fade when it blocks your view
 
 ## Before installing
 
-- The original v0.1.0 toggle was tested in **Silver Palace Global 1.0.1.11, Windows x64** with **UE4SS 4.0.0**. The v0.1.1 hotkey changes and installer have been tested offline. This unofficial mod can cause crashes or account penalties.
+- The original v0.1.0 toggle was tested in **Silver Palace Global 1.0.1.11, Windows x64** with **UE4SS 4.0.0**. The v0.1.1 installer and hotkey changes passed offline checks. Joint gameplay with HUD Control still needs confirmation. This unofficial mod can cause crashes or account penalties.
 - **Already using Camera+?** Use **Home → Censor** there. The standalone script stops if it finds the standard CenteredCamera script or enable marker, even when its menu switch is off. Choose one version.
 - Disable CameraUnlock and other fade plug-ins, including ASI versions. Check any custom HUD Control bindings before using F6.
 
