@@ -1,0 +1,1 @@
+Remove this file with the game closed to disable FadeToggle.
