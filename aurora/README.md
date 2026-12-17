@@ -12,6 +12,14 @@ Use Python 3.12 or later with Lupa’s Lua 5.4 runtime and repak 0.2.3 for Windo
 
 The builder verifies the SHA-256 of each input, checks the navigation dependency and runs the isolated Lua scenarios. It reopens the ZIP and PAK, compares both modules with the tested inputs, then runs the same scenarios on the packaged code. It writes the ZIP and a SHA-256 file under `dist/`. It leaves the game installation alone.
 
+## Separate private angle test
+
+The [Unlocked Angles Preview 2](ANGLES.md) builder is independent of the public standard build. Run `python -B aurora/build_angles.py --repak PATH --fetch-camera --check` with the verified v0.2.2 ZIP in `dist/`. Supply the path of repak 0.2.3 in place of PATH. Omit `--check` to retain the separate test ZIP. Use `--manual` with the path of the original Bureau v1.0.0 manual ZIP instead of `--fetch-camera` for offline builds.
+
+The vendor [camera builder](https://github.com/MurasakiYou/silver-palace-bureau/blob/d27cc7eb50c03ff23c0757149b3181cecebc805d/builder/camera_unlock.py) changes the two coordinates of capped PitchLimit fields. The [release manifest](https://github.com/MurasakiYou/silver-palace-bureau/blob/d27cc7eb50c03ff23c0757149b3181cecebc805d/release-manifests/1.0.0/camera-unlock/build/SHA256SUMS.json) includes the observed -60/+35 values in both exploration and horse profiles. We verify the manual archive, select only that camera trio, and retain the original table of contents and data. Its marker and our two Lua modules share one PAK, so Aurora has one switch. The Lua angle observer never changes input or camera settings.
+
+The private preview is outside the standard release workflow. The upstream builder's code license does not establish permission to republish the packaged game data.
+
 ## Runtime behavior
 
 Aurora loads the script at startup. There is no input listener or saved preference. The mod imports Murasaki’s unchanged navigation module under a private name, replaces the fade tick and calls the original shutdown routine after cleanup. The upstream module targeted Global 1.0.1.8. Retest navigation after client updates.

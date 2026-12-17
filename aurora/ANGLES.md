@@ -1,29 +1,26 @@
-# Censor Toggle + Camera Angles for Aurora
+# Censor Toggle + Unlocked Angles
 
-Private preview 0.3.0-preview1 for Silver Palace Global on Windows. The original Censor Toggle 0.2.2 remains the public fade-only release.
+Private Aurora test • 0.3.0 Preview 2 • Silver Palace Global for Windows
 
-## Install
+Enable this single mod in Aurora and launch the game. It combines the 0.2.2 close-up fade effect with camera configurations that allow up to 89.9° up or down. Use the normal camera controls. There is no menu, hotkey, saved angle setting or UE4SS dependency. Scenery and ground collision can still limit the view.
 
-Close the game. In Aurora disable Camera+ Survey, the previous Censor Toggle, Solid Characters and any other navigation or fade override. Install the preview ZIP as a single mod. Enable only this package for those functions. Leave UE4SS off. HUD Control uses a separate widget script.
+## Choose one edition
 
-## Use
+Close Silver Palace before changing editions. Enable just one navigation mod. Leave Camera+ Survey, Solid Characters, previous test builds, other camera unlocks and UE4SS off. Keep the matching PAK, UTOC and UCAS together in the same folder.
 
-Fading works through Aurora as before. In normal exploration, press F9 to open the angle panel. Hold Alt to use the game's cursor. Alternatively use Up and Down to choose a row, Left and Right to adjust, then End to apply. Apply closes the panel. Close or F9 discards pending edits. Reset followed by Apply restores the game's angle settings.
+- To keep the game's original angles with reduced fading, disable this preview and enable Censor Toggle 0.2.2.
+- To turn both changes off, disable both editions and restart the game.
 
-- **Game default** leaves the camera limits alone. This is the first-launch setting.
-- **Lower** requests up to 65 degrees looking up and leaves the overhead limit alone.
-- **Custom** requests 35–89 degrees looking up and 60–89 degrees looking down.
+## What to check
 
-A request only extends a narrower range. It never forces a view, zoom or camera position. The panel shows requested degrees. Obstacles and separate game limits can still restrict the result. If the game replaces a setting, the preview yields until a new view or selection. Camera Mode, combat, cinematic views and active menus can suspend the effect.
+In open space tilt all the way up, then down. Hold each end for two seconds. Repeat on the mount. Walk or ride past a pedestrian, switch characters, and check quest tracking. Test Bentham if available. Try a combat camera and an indoor view. These configurations change some of those limits too.
 
-## First test
+The angle report in SilverPalace/Saved/DragoHorse_AnglesStatus.txt records the observed pitch range and the range held across four samples for each view. Brief extremes do not guarantee a usable camera angle. SilverPalace/Saved/DragoHorse_CensorStatus.txt reports the separate fade requests. A working fade script does not prove that the camera data loaded.
 
-In open space tilt all the way up, then down. Hold each end for two seconds. Repeat with Lower and Custom at the same zoom, then try mounted. Confirm Reset returns to the original range. Check a walking pedestrian, HUD Control, Camera Mode and a tracked quest.
+## Compatibility and credit
 
-In SilverPalace/Saved the preview writes DragoHorse_CensorAngles.txt after Apply, DragoHorse_AnglesStatus.txt for settings and measured angle ranges, and DragoHorse_CensorStatus.txt for fading. A value that reads back does not guarantee a visible change. If a preference cannot be confirmed after saving, it may last only for this session.
+This build combines DragoHorse's Censor Toggle with Murasaki's Solid Characters v2 navigation module and the two unchanged Free Camera Pitch data files from [Silver Palace Bureau v1.0.0](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). The camera marker and the Lua modules share one PAK. No Bureau application is included.
 
-If there is a problem, close the game, disable this entry and restore one previous navigation mod. Restart before testing. The preview is unofficial and has only undergone offline tests. Updates, crashes and account penalties are possible.
+The upstream components targeted Global 1.0.1.8. The local test client is 1.0.1.11. If the game crashes or the camera, characters or quest tracking behave unexpectedly, close the game and disable the preview before relaunching. This is an unofficial private test. Game updates can break it.
 
-## Credit
-
-DragoHorse's Censor Toggle uses Murasaki's unchanged Solid Characters v2 navigation module. Both MIT notices are included. Keep this test package local.
+Keep this archive local. The included MIT notices apply to the respective mod code. Game data belongs to its owners.
