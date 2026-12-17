@@ -13,7 +13,7 @@ import build as stable
 from test_angles import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.0-preview2"
+VERSION = "0.3.0-preview3"
 NAME = f"SilverPalace-CensorToggle-Aurora-v{VERSION}"
 STEM = "pakchunk0-CameraUnlock-WindowsClient_99_P"
 PAK = STEM + ".pak"
@@ -56,13 +56,31 @@ def camera_files(path):
 def compose(fade):
     require(sha256(fade).hexdigest() == ENTRY_SHA and fade.rstrip().endswith(b"\nreturn Nav"),
             "Unexpected 0.2.2 entry")
+    # Keep the published fade-only driver byte-identical. Replace its entry
+    # guard only in this combined build, before it acquires the camera.
     code = fade.rstrip().removesuffix(b"return Nav").replace(
-        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.0 preview 2")
+        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.0 preview 3")
+    tick = code.index(b"local function tick(self, dt)")
+    guard = code.index(b"    if not self.CurPlayerPos", tick)
+    owner = code.index(b"    local handoff = ", guard)
+    crowd = code.index(b'    stage = "solid requested"', owner)
+    fight = (HERE / "CombatFade.lua").read_text(encoding="utf-8").encode()
+    code = (code[:tick] + fight + b"\n" + code[tick:guard] + b"""
+    local mode = fadeMode(self, w, pc, current, cam, dt)
+    if not mode then return suspend("paused") end
+""" + code[owner:crowd] + b"""
+    if mode == "combat" then
+        profile, evidence = "combat", "fight state and player tilt"
+        stage = "combat solid requested"
+        return
+    end
+""" + code[crowd:])
     code += b"\ndo\nlocal function observer()\n"
     code += (HERE / "Angles.lua").read_text(encoding="utf-8").encode()
     return code + b"""
 end
-local frame,finish=observer()({call=call,field=field,className=className,write=write})
+local frame,finish=observer()({call=call,field=field,className=className,write=write,
+    pitch=readPitch,combat=combat})
 local update,stop=Nav.OnCoreTick,Nav.OnUnInitialize
 function Nav:OnCoreTick(dt)
     update(self,dt)

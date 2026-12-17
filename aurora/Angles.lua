@@ -6,14 +6,9 @@ return function(api)
     local clock,nextSample,nextWrite=0,0,0
     local mode,last,owner,target,manager="waiting"
     local failed=false
-    local records={foot={},mount={}}
+    local records={foot={},mount={},combat={}}
+    local pitch,combat=api.pitch,api.combat
 
-    local function pitch(r)
-        local v=field(r,"Pitch")
-        if type(v)~="number" or v~=v or math.abs(v)>720 then return end
-        local n=(v+180)%360-180
-        if math.abs(n)<=90.01 then return n end
-    end
     local function number(n)
         if n then return ("%.1f"):format(n) end
         return "?"
@@ -26,10 +21,15 @@ return function(api)
     local function report(force)
         if not force and clock<nextWrite then return end
         nextWrite=clock+2
-        local body=table.concat({"Censor Toggle Aurora 0.3.0 preview 2",
+        local body=table.concat({"Censor Toggle Aurora 0.3.0 preview 3",
             "control=Aurora only","state="..mode,"units=degrees, down negative, up positive",
             "held=minimum excursion sustained across four samples",
-            "foot "..span(records.foot),"mount "..span(records.mount)},"\n")
+            "foot "..span(records.foot),"mount "..span(records.mount),
+            "combat "..span(records.combat),
+            "fade gate="..combat.gate, "last fight check="..combat.last,
+            "combat starts="..combat.starts, "last combat exit="..combat.cut,
+            "last blocked tilt="..combat.blocked.." control="..number(combat.blockInput)..
+            " view="..number(combat.blockPitch).." fov="..number(combat.blockLens)},"\n")
         if body~=last then
             local ok,done=pcall(api.write,output,body)
             if ok and done then last=body end
@@ -43,7 +43,9 @@ return function(api)
     end
     local function observe(dt,stage,profile,pc,pawn)
         clock=clock+math.max(0,math.min(1,dt))
-        if stage~="solid requested" or not pc or not pawn or not records[profile] then
+        if stage=="combat solid requested" then profile="combat"
+        elseif stage~="solid requested" then return reset("paused") end
+        if not pc or not pawn or not records[profile] then
             return reset("paused")
         end
         if owner~=pawn or mode~=profile or dt>.25 then
