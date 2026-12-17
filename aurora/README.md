@@ -1,8 +1,19 @@
 # Building Censor Toggle for Aurora
 
-See the [player guide](../README.md) for installation, compatibility and credits. The public Aurora package contains one PAK, mod.json, the player guide and two licenses. Keep only one navigation override enabled.
+See the [player guide](../README.md) for installation, compatibility and credits. Standard and [Unlocked Angles](ANGLES.md) share the same visibility script. Only the latter contains a camera marker and the two camera data files. Keep only one navigation override enabled.
 
-## Build and verification
+## Build v0.3.0
+
+Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. The builder verifies the ZIP and both navigation modules. From the repository root, with repak in the current folder, run the command for your edition.
+
+```powershell
+python -B aurora/build_angles.py --repak .\repak.exe --standard
+python -B aurora/build_angles.py --repak .\repak.exe --fetch-camera
+```
+
+Standard runs offline. For an offline Unlocked Angles build, replace `--fetch-camera` with `--manual` followed by the path to the original Bureau v1.0.0 manual ZIP. Add `--check` to verify without retaining output. Both builds run 30 base and 31 additional tests against the composed script and the reopened package. A Standard build rejects any extra PAK entry or camera container. The builder writes the ZIP and checksum under `dist/` and leaves the game installation alone.
+
+## Reproduce the original v0.2.2 package
 
 Use Python 3.12 or later with Lupa’s Lua 5.4 runtime and repak 0.2.3 for Windows. From the repository root, run `python -B aurora/build.py --help` for the required paths.
 
@@ -12,19 +23,23 @@ Use Python 3.12 or later with Lupa’s Lua 5.4 runtime and repak 0.2.3 for Windo
 
 The builder verifies the SHA-256 of each input, checks the navigation dependency and runs the isolated Lua scenarios. It reopens the ZIP and PAK, compares both modules with the tested inputs, then runs the same scenarios on the packaged code. It writes the ZIP and a SHA-256 file under `dist/`. It leaves the game installation alone.
 
-## Separate private angle test
+The [original guide](STANDARD.md) stays pinned so the v0.2.2 package remains reproducible.
 
-The [Unlocked Angles Preview 4](ANGLES.md) builder is independent of the public standard build. Run `python -B aurora/build_angles.py --repak PATH --fetch-camera --check` with the verified v0.2.2 ZIP in `dist/`. Supply the path of repak 0.2.3 in place of PATH. Omit `--check` to retain the separate test ZIP. Use `--manual` with the path of the original Bureau v1.0.0 manual ZIP instead of `--fetch-camera` for offline builds.
+## Visibility in both editions
 
-The private builder composes [CombatFade.lua](CombatFade.lua) into the verified v0.2.2 driver. The fight path only uses the existing camera dither request and cleanup. It skips pedestrian scans and mesh edits. Exploration still runs the original fade logic. The shared camera flag may affect other objects that use that same flag.
+The builder composes [CombatFade.lua](CombatFade.lua) into the verified v0.2.2 driver. The fight path only uses the existing camera dither request and cleanup. It skips pedestrian scans and mesh edits. Exploration still runs the original fade logic. The shared camera flag may affect other objects that use that same flag.
 
 Combat requires the local player, `EWS_Fight`, a pawn or camera proxy, the observed 78–82° field of view window and matching steep control and view pitches for 80 ms. The trigger starts at 36° and releases below 28° to prevent repeated changes near the boundary. The checks reject known aim, alternate framing, observed or cinematic cameras, cursor screens and other world states. The camera must settle again after a handoff. This heuristic can miss unusual battle views or misclassify a scripted shot matching all the same conditions. The extra log fields record the decision without collecting quest details or world coordinates.
 
-Preview 4 can continue an already protected fight view for up to 0.6 seconds as the camera moves toward its walking shoulder preset. It checks the same player and camera, matching tilt, input lock, expected framing and a 78–91° field of view. A cut or unknown world state releases the request. When normal play resumes for the same player within six seconds, the driver refreshes protection immediately and up to five more times over 0.4 seconds. It skips missed intervals and resumes its usual 0.25-second cadence. The angle report retains this return even if it falls between log writes.
+An already protected fight view can continue for up to 0.6 seconds as the camera moves toward its walking shoulder preset. The driver checks the same player and camera, matching tilt, input lock, expected framing and a 78–91° field of view. A cut or unknown world state releases the request. When normal play resumes for the same player within six seconds, the driver refreshes protection immediately and up to five more times over 0.4 seconds. It skips missed intervals and resumes its usual 0.25-second cadence. The angle report retains this return even if it falls between log writes. A brief fade was still visible during one tested exit with all six requests. The status shows requests, not rendered opacity.
+
+Standard uses the same thresholds. At a +35° cap, a fresh 36° combat trigger cannot start in that direction. Refreshing visibility on return to exploration does not require the steep combat trigger.
+
+## Unlocked Angles only
 
 The vendor [camera builder](https://github.com/MurasakiYou/silver-palace-bureau/blob/d27cc7eb50c03ff23c0757149b3181cecebc805d/builder/camera_unlock.py) changes the two coordinates of capped PitchLimit fields. The [release manifest](https://github.com/MurasakiYou/silver-palace-bureau/blob/d27cc7eb50c03ff23c0757149b3181cecebc805d/release-manifests/1.0.0/camera-unlock/build/SHA256SUMS.json) includes the observed -60/+35 values in both exploration and horse profiles. We verify the manual archive, select only that camera trio, and retain the original table of contents and data. Its marker and our two Lua modules share one PAK, so Aurora has one switch. The Lua angle observer never changes input or camera settings.
 
-The private preview is outside the standard release workflow. The upstream builder's code license does not establish permission to republish the packaged game data.
+The included MIT notices apply to their respective code. All game content belongs to its owners.
 
 ## Runtime behavior
 

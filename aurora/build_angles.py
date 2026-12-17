@@ -1,4 +1,4 @@
-"""Build the private Aurora-only angle test. Sources remain outside Git."""
+"""Build either Aurora edition with the same tested fade driver."""
 from argparse import ArgumentParser
 from hashlib import sha256
 from io import BytesIO
@@ -13,8 +13,9 @@ import build as stable
 from test_angles import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.0-preview4"
+VERSION = "0.3.0"
 NAME = f"SilverPalace-CensorToggle-Aurora-v{VERSION}"
+UNLOCKED = f"SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v{VERSION}"
 STEM = "pakchunk0-CameraUnlock-WindowsClient_99_P"
 PAK = STEM + ".pak"
 MARKER = "SilverPalace/Content/Bureau/CameraUnlock.txt"
@@ -56,10 +57,9 @@ def camera_files(path):
 def compose(fade):
     require(sha256(fade).hexdigest() == ENTRY_SHA and fade.rstrip().endswith(b"\nreturn Nav"),
             "Unexpected 0.2.2 entry")
-    # Keep the published fade-only driver byte-identical. Replace its entry
-    # guard only in this combined build, before it acquires the camera.
+    # Keep 0.2.2 reproducible. Compose the same new driver for both editions.
     code = fade.rstrip().removesuffix(b"return Nav").replace(
-        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.0 preview 4")
+        b"Censor Toggle Aurora 0.2.2", f"Censor Toggle Aurora {VERSION}".encode())
     tick = code.index(b"local function tick(self, dt)")
     guard = code.index(b"    if not self.CurPlayerPos", tick)
     owner = code.index(b"    local handoff = ", guard)
@@ -95,11 +95,12 @@ return Nav
 """
 
 
-def build(repak, source, manual, check=False):
+def build(repak, source, manual, check=False, *, standard):
     require((stable.ROOT / ".git").exists() and HERE.name == "aurora", "Unexpected project")
     stable.pinned(repak, stable.REPAK_SHA)
     data = stable.pinned(source, SOURCE_SHA)
-    pitch = camera_files(manual)
+    pitch = {} if standard else camera_files(manual)
+    pak_name = stable.PAK if standard else PAK
     safe(DIST).mkdir(exist_ok=True)
 
     def cli(*args):
@@ -119,31 +120,36 @@ def build(repak, source, manual, check=False):
         require(sha256(base).hexdigest() == stable.BASE_SHA, "Dependency mismatch")
         stable.run(fade[NAV], base)
         code = compose(fade[NAV])
+        require(code.count(f'"Censor Toggle Aurora {VERSION}"'.encode()) == 2,
+                "Both status headers must match the release version")
         run(code, base)
 
-        # The camera PAK contains just a marker. Retain the upstream basename
-        # and both unmodified data files. Aurora can now toggle one PAK for
-        # the marker, the original navigation dependency and the fade driver.
-        marker_pak = safe(root / "marker.pak")
-        marker_pak.write_bytes(pitch[".pak"])
-        marker = contents(marker_pak, [MARKER])[MARKER]
-        require(marker == b"Camera pitch limits widened to +/-89.9 degrees", "Unknown marker")
-        payloads = {MARKER: marker, NAV: code, DEP: base}
+        payloads = {NAV: code, DEP: base}
+        meta = {**stable.META, "Version": VERSION}
+        if not standard:
+            # Retain the upstream camera basename, marker and both data files.
+            marker_pak = safe(root / "marker.pak")
+            marker_pak.write_bytes(pitch[".pak"])
+            marker = contents(marker_pak, [MARKER])[MARKER]
+            require(marker == b"Camera pitch limits widened to +/-89.9 degrees", "Unknown marker")
+            payloads[MARKER] = marker
+            meta.update(Name="Censor Toggle + Unlocked Angles",
+                        Author="DragoHorse + Murasaki (camera configs and navigation)")
         stage = safe(root / "files")
         for name, payload in payloads.items():
             dest = safe(stage / name)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(payload)
-        pak = safe(root / PAK)
+        pak = safe(root / pak_name)
         cli("pack", "--version", "V11", "--mount-point", "../../../", stage, pak)
-        meta = {"Name": "Censor Toggle + Unlocked Angles", "Version": VERSION,
-                "Author": "DragoHorse + Murasaki (camera configs and navigation)"}
-        files = {PAK: pak.read_bytes(), STEM + ".utoc": pitch[".utoc"],
-                 STEM + ".ucas": pitch[".ucas"],
+        guide = stable.ROOT / "README.md" if standard else HERE / "ANGLES.md"
+        files = {pak_name: pak.read_bytes(),
                  "mod.json": (json.dumps(meta, indent=2) + "\n").encode(),
-                 "README.md": (HERE / "ANGLES.md").read_text(encoding="utf-8").encode(),
+                 "README.md": guide.read_text(encoding="utf-8").encode(),
                  "LICENSE.txt": original.read("LICENSE.txt"),
                  "LICENSE-Murasaki.txt": original.read("LICENSE-Murasaki.txt")}
+        if not standard:
+            files.update({STEM + ext: pitch[ext] for ext in (".utoc", ".ucas")})
         buf = BytesIO()
         with ZipFile(buf, "w") as archive:
             for file, payload in files.items():
@@ -152,20 +158,25 @@ def build(repak, source, manual, check=False):
             require(archive.testzip() is None and archive.namelist() == list(files)
                     and all(archive.read(k) == v for k, v in files.items()), "ZIP verification failed")
             check_pak = safe(root / "verify.pak")
-            check_pak.write_bytes(archive.read(PAK))
+            check_pak.write_bytes(archive.read(pak_name))
             got = contents(check_pak, payloads)
             require(got == payloads, "Packaged Lua or marker differs")
-            for ext in (".ucas", ".utoc"):
-                verify(archive.read(STEM + ext), ext)
+            if standard:
+                require(set(got) == {NAV, DEP} and set(archive.namelist()) == {
+                    stable.PAK, "mod.json", "README.md", "LICENSE.txt", "LICENSE-Murasaki.txt"
+                }, "Standard edition must not contain camera overrides")
+            else:
+                for ext in (".ucas", ".utoc"):
+                    verify(archive.read(STEM + ext), ext)
             run(got[NAV], got[DEP])
         result = buf.getvalue()
-    path = safe(DIST / (NAME + ".zip"))
+    path = safe(DIST / ((NAME if standard else UNLOCKED) + ".zip"))
     digest = sha256(result).hexdigest()
     outputs = {path: result, safe(path.with_suffix(".zip.sha256")): f"{digest}  {path.name}\n".encode()}
     if not check:
         for target, payload in outputs.items():
             require(not target.exists() or target.read_bytes() == payload,
-                    f"Refusing to overwrite {target}. Increment preview number.")
+                    f"Refusing to overwrite {target}. Increment the version first.")
         for target, payload in outputs.items():
             if not target.exists():
                 with target.open("xb") as file:
@@ -173,7 +184,7 @@ def build(repak, source, manual, check=False):
             require(target.read_bytes() == payload, f"Failed to verify {target}")
         print(path)
     print("ZIP", digest)
-    print("PAK", sha256(files[PAK]).hexdigest())
+    print("PAK", sha256(files[pak_name]).hexdigest())
 
 
 if __name__ == "__main__":
@@ -181,8 +192,9 @@ if __name__ == "__main__":
     parser.add_argument("--repak", type=Path, required=True)
     parser.add_argument("--source", type=Path, default=DIST / stable.RELEASE)
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--standard", action="store_true", help="Keep the original camera limits")
     group.add_argument("--manual", type=Path, help="Local copy of the Bureau v1.0.0 manual ZIP")
     group.add_argument("--fetch-camera", action="store_true", help="Read the pinned manual ZIP in memory")
     parser.add_argument("--check", action="store_true", help="Verify without retaining output")
     args = parser.parse_args()
-    build(args.repak.absolute(), args.source.absolute(), args.manual, args.check)
+    build(args.repak.absolute(), args.source.absolute(), args.manual, args.check, standard=args.standard)

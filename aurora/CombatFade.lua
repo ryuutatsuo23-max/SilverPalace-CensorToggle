@@ -1,4 +1,4 @@
--- Private angle build only. The builder places this beside the original
+-- Both Aurora editions. The builder places this beside the original
 -- fade tick so both modes share ownership, shutdown and error cleanup.
 local combat = {gate="waiting", last="unseen", cut="none", starts=0, blocked="none",
     returns=0, refreshes=0, previous="none", pullbacks=0}

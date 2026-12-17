@@ -1,31 +1,23 @@
-# Censor Toggle + Unlocked Angles
+# Censor Toggle + Unlocked Angles v0.3.0
 
-Private Aurora test • 0.3.0 Preview 4 • Silver Palace Global for Windows
+This ZIP includes the complete fade mod and the wider camera limits. Use Aurora to turn it on or off. There are no hotkeys, menus or UE4SS requirements.
 
-Enable this single mod in Aurora and launch the game. Preview 4 targets the brief character fade as combat ends. It keeps the same camera settings for exploration and riding, with up to 89.9° of tilt in either direction. Use the normal camera controls. There is no menu, hotkey, saved angle setting or UE4SS dependency. Scenery and ground collision can still limit the view.
+1. Close Silver Palace. Disable older versions, Standard, Solid Characters, Camera+ Survey, other camera unlocks and mods that replace the same navigation script.
+2. In Aurora’s Silver Palace Mod Manager choose **Add Mods → Install from Archive** and select `SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip`. Keep the PAK, UTOC and UCAS together.
+3. Enable **Censor Toggle + Unlocked Angles** and launch through Aurora. Use your normal camera controls. To remove the effect, close the game, disable this entry and relaunch.
 
-Fade removal during a fight starts after a short steady tilt. Normal game fading can return at ordinary angles, while aiming, during special camera shots or if the mod cannot recognize the view. The mod checks how the camera behaves. It cannot identify an Ultimate or a line of dialogue by name.
+Prefer the original camera limits? Disable this edition before switching to [Standard v0.3.0](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Aurora-v0.3.0.zip). Both editions include the same fade changes.
 
-## Choose one edition
+## What to expect
 
-Close Silver Palace before changing editions. Enable just one navigation mod. Leave Camera+ Survey, Solid Characters, previous test builds, other camera unlocks and UE4SS off. Keep the matching PAK, UTOC and UCAS together in the same folder.
+Your character, nearby pedestrians and mount stay visible up close during exploration. Scenery can still fade. Tilt can reach 89.9° up and down on foot and mounted. Some indoor and battle camera presets also change. Ground collision can still limit the view. Attacks can still move the camera.
 
-- To keep the game's original angles with reduced fading, disable this preview and enable Censor Toggle 0.2.2.
-- To return to Preview 3, close the game, disable Preview 4, remove its entry and import the saved Preview 3 ZIP. These builds use the same camera filenames.
-- To turn both changes off, disable both editions and restart the game.
+At steep combat angles, fade removal starts once the camera settles. It pauses for detected special shots, aiming and some game-controlled views. **Your character may briefly fade after combat before visibility recovers.** This happened after a normal attack during testing.
 
-## What to check
+Tested in the Aurora previews on **Silver Palace Global 1.0.1.11 for Windows x64** with UE4SS disabled. The original components targeted Global 1.0.1.8. If camera movement, startup or quest tracking breaks, disable this mod and relaunch. This is an unofficial mod. Updates can break it. Use at your own risk, including possible crashes or account penalties.
 
-1. Finish a fight at a steep angle with a normal attack. Watch for transparency during the pullback and the first second of exploration.
-2. Try another fight with a character switch and an Ultimate near the end. Let the game control the animation. As soon as you regain control, return to the same angle and check for a flash of transparency.
-3. Check dialogue or a cutscene, an indoor view, walking NPCs, the mount and a tracked quest. Check that the camera and fading recover after each transition.
+[Report an issue](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md) with the game version, active mods and what you saw. The local status files are `SilverPalace/Saved/DragoHorse_CensorStatus.txt` and `SilverPalace/Saved/DragoHorse_AnglesStatus.txt`. Hide your UID and local paths before sharing.
 
-The angle report in SilverPalace/Saved/DragoHorse_AnglesStatus.txt records the observed pitch range and the range held across four samples for each view. The combat row samples only while the mod requests protection. The report also counts recognized pullbacks and returns to exploration. A direct return can skip the pullback. The last return time measures the interval since the last fight check, including any intervening scene. SilverPalace/Saved/DragoHorse_CensorStatus.txt shows the current fade requests. Only an on-screen check can confirm the result.
+## Credits
 
-## Compatibility and credit
-
-This build combines DragoHorse's Censor Toggle with Murasaki's Solid Characters v2 navigation module and the two unchanged Free Camera Pitch data files from [Silver Palace Bureau v1.0.0](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). The camera marker and the Lua modules share one PAK. No Bureau application is included.
-
-The upstream components targeted Global 1.0.1.8. The local test client is 1.0.1.11. If the game crashes or the camera, characters or quest tracking behave unexpectedly, close the game and disable the preview before relaunching. This is an unofficial private test. Game updates can break it.
-
-Keep this archive local. The included MIT notices apply to the respective mod code. Game data belongs to its owners.
+**DragoHorse** made Censor Toggle. Thanks to **Murasaki** for the unchanged Solid Characters v2 navigation module and Free Camera Pitch configuration files from [Silver Palace Bureau v1.0.0](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). The Bureau application is not required. Both MIT notices apply to their respective mod code. Silver Palace and its game content belong to their owners.

@@ -53,6 +53,13 @@ end
 """
 
 CASES = {
+    "standard angles recover after ordinary combat and steep downward combat": """
+        fight(35);run(60);clear()
+        state=1;shoulder(1);run(1);solid();cam.solid=false;run(1);solid()
+        run(45);fight(-60);run(35);protected()
+        state=1;shoulder(1);run(45);solid();stop()
+        has("exploration returns=2");has("return requests=6")
+    """,
     "Preview 1 observed limits and real mounted classification": """
         tilt=300;run(65);tilt=35;run(55);solid()
         ride();tilt=-60;run(62);tilt=35;run(55);solid()

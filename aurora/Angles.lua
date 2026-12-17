@@ -1,4 +1,4 @@
--- The preview only measures where gameplay stops the tilt. Read after the
+-- This observer measures where gameplay stops the tilt. Read after the
 -- original fade tick. Never write a controller, menu, pawn or camera property.
 return function(api)
     local call,field=api.call,api.field
@@ -21,7 +21,7 @@ return function(api)
     local function report(force)
         if not force and clock<nextWrite then return end
         nextWrite=clock+2
-        local body=table.concat({"Censor Toggle Aurora 0.3.0 preview 4",
+        local body=table.concat({"Censor Toggle Aurora 0.3.0",
             "control=Aurora only","state="..mode,"units=degrees, down negative, up positive",
             "held=minimum excursion sustained across four samples",
             "foot "..span(records.foot),"mount "..span(records.mount),

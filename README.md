@@ -1,38 +1,44 @@
 # Silver Palace Censor Toggle
 
-**[Download v0.2.2 for Aurora](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip)** · [Release notes and checksum](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.2.2) · [Report a problem](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md)
+Keep your character, your mount and nearby NPCs visible when the camera gets close. Walking NPCs can pass through you without turning transparent. Scenery can still fade when it blocks your view.
 
-Keep your character, nearby NPCs and your mount visible when the camera gets close. Walking pedestrians stay solid when you cross paths on foot or ride through them. Your camera position, zoom and outfits stay the same. Scenery can still fade when it blocks your view.
+## Choose one Aurora download
 
-**Aurora is the switch.** This version is a single PAK. It needs no UE4SS, installer or extra hotkey. F6 stays available for Camera Mode.
-
-| Censor Toggle in Aurora | After you launch the game |
+| Edition | Camera angles |
 | --- | --- |
-| **Enabled** | Reduces close-up fading during exploration and riding. |
-| **Disabled** | The game handles fading normally. |
+| [**Standard v0.3.0**](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Aurora-v0.3.0.zip) | Keeps the game's original camera limits. Choose this to update the original Censor Toggle. |
+| [**Unlocked Angles v0.3.0**](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) | Includes the same fade changes and allows up to 89.9° up or down on foot and mounted. Some indoor and battle angles also widen. |
+
+**Install only one.** Both editions include the full fade mod. Aurora is the on/off switch. Neither edition needs UE4SS, a menu or hotkeys. F6 stays free for Camera Mode. Your zoom and outfits stay the same.
+
+## What changed in v0.3.0
+
+Both editions now reduce fading at steep, player-controlled combat angles and refresh visibility when exploration resumes. The game can still move the camera during attacks. The mod steps aside for detected aiming, cinematic shots and other special views.
+
+**Known issue**
+
+ Your character can briefly turn transparent when a fight ends, then become solid again. This also happened after a normal attack during testing. The effect can pause at ordinary combat angles, in Camera Mode and during scripted scenes. Ground collision and some camera presets may still limit tilt.
 
 ## Install or update
 
-1. Close Silver Palace. Disable any other copy of Censor Toggle, Solid Characters or another mod that overrides the navigation script or character fading. Use only one at a time.
-2. In Aurora’s Silver Palace Mod Manager, choose **Add Mods → Install from Archive**. Select **SilverPalace-CensorToggle-Aurora-v0.2.2.zip** without extracting it. GitHub’s source archives are for developers.
-3. Enable **Censor Toggle** and launch through Aurora. To restore normal fading, close the game, disable the entry and relaunch.
+1. Close Silver Palace. Disable the previous version, Solid Characters, Camera+ Survey and any other mod that changes character fading or replaces the same navigation script. For Unlocked Angles, also disable any other camera pitch mod.
+2. In Aurora’s Silver Palace Mod Manager, choose **Add Mods → Install from Archive**. Select one ZIP above without extracting it. The GitHub source archives are for developers.
+3. Enable **Censor Toggle** or **Censor Toggle + Unlocked Angles**, then launch through Aurora. Keep the PAK, UTOC and UCAS together for Unlocked Angles.
 
-## Switching from UE4SS
-
-Disable the old FadeToggle before enabling this version. The v0.1.1 installer’s **Remove** option leaves the shared UE4SS loader in place. In our tests, loading UE4SS by itself interfered with Aurora mods on this client. The tested setup used Aurora with UE4SS disabled. Check whether your other mods need that loader before changing it.
-
-The Aurora version ignores your old hotkey and saved choice. If you use Camera+ for fading, choose either its **Home → Censor** control or this standalone mod. The [older UE4SS v0.1.1 release](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.1.1) and [its installation guide](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/blob/v0.1.1/README.md) remain available.
+To switch editions, close the game and disable the active edition before enabling the other. To restore normal fading, disable both and relaunch. The [previous v0.2.2 release](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.2.2) remains available.
 
 ## Compatibility and support
 
-Tested on **Silver Palace Global 1.0.1.11, Windows x64**. Walking NPCs stayed solid on foot and from every mounted direction tested. Other versions, locations and character combinations may behave differently. Camera Mode, combat and some scripted views can temporarily pause the effect.
+The Aurora previews were tested on **Silver Palace Global 1.0.1.11, Windows x64** with UE4SS disabled. The angle preview reached both limits on foot and mounted. Walking NPCs stayed solid in exploration, and quest tracking worked in testing. Both v0.3.0 packages passed 61 offline scenarios each. Other builds and camera modes can behave differently.
 
-This mod shares a navigation script with Solid Characters. If quest tracking or startup breaks after an update, disable Censor Toggle and relaunch. When reporting an issue, include your game version, other mods, whether you were on foot or mounted, and what you saw. The last status is in `SilverPalace/Saved/DragoHorse_CensorStatus.txt`. Check its timestamp and hide your UID and local paths before sharing.
+If you used the [legacy UE4SS edition](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.1.1), disable FadeToggle first. Its installer leaves the shared loader in place. In testing, UE4SS itself interfered with Aurora mods. Check whether your other mods need it before changing it.
 
-This is an unofficial mod. Updates can break compatibility. Use it at your own risk, including possible crashes or account penalties.
+If startup or quest tracking breaks after an update, disable Censor Toggle and relaunch. To [report an issue](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md), include the game version, edition, active mods and what you saw. Check the timestamps on `DragoHorse_CensorStatus.txt` and `DragoHorse_AnglesStatus.txt` under `SilverPalace/Saved`. Hide your UID and local paths before sharing.
+
+Unofficial mod. Use at your own risk. Updates can break compatibility. Crashes or account penalties are possible.
 
 ## Credits and source
 
-By **DragoHorse**. Thanks to **Murasaki** for [Solid Characters v2](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). The ZIP includes the unchanged navigation module, its original license and the license for Censor Toggle. Silver Palace and its assets belong to their owners.
+By **DragoHorse**. Thanks to **Murasaki** for [Solid Characters v2 and Free Camera Pitch](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). Both ZIPs include the original navigation module and both MIT notices. Only Unlocked Angles includes the camera configuration files. The code licenses cover the respective mod code. Silver Palace and its assets belong to their owners.
 
-[Source and build instructions](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/tree/v0.2.2/aurora) · [MIT license](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/blob/v0.2.2/LICENSE)
+[Release notes and checksums](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.3.0) · [Build guide](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/tree/v0.3.0/aurora) · [MIT license](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/blob/v0.3.0/LICENSE)

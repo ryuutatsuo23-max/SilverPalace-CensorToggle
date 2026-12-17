@@ -8,6 +8,8 @@ Please remove your UID, account details and local paths from screenshots and log
 
 - Game version and region
 - Censor Toggle version and loader (Aurora or legacy UE4SS)
+- Original angles or Unlocked Angles
+- For a combat issue, which attack ended the fight and when did fading start or stop?
 - Other active mods, including any that change fading or quest navigation
 - On foot or mounted, and the direction you approached the NPC
 - Does the issue persist after disabling Censor Toggle and relaunching?
@@ -18,4 +20,4 @@ Please remove your UID, account details and local paths from screenshots and log
 
 **Relevant status lines**
 
-For Aurora, check the timestamp on `SilverPalace/Saved/DragoHorse_CensorStatus.txt`. For legacy UE4SS, include the hotkey, saved setting and relevant `[FadeToggle]` lines from `UE4SS.log`.
+For Aurora, check the timestamp on `SilverPalace/Saved/DragoHorse_CensorStatus.txt`. Unlocked Angles also writes `DragoHorse_AnglesStatus.txt` there. For legacy UE4SS, include the hotkey, saved setting and relevant `[FadeToggle]` lines from `UE4SS.log`.

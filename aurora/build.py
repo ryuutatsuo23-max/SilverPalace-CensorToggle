@@ -79,7 +79,7 @@ def build(repak, upstream, license_file):
         files = {
             PAK: package.read_bytes(),
             "mod.json": (json.dumps(META, indent=2) + "\n").encode(),
-            "README.md": (ROOT / "README.md").read_bytes(),
+            "README.md": (HERE / "STANDARD.md").read_bytes(),
             "LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
             "LICENSE-Murasaki.txt": license_text,
         }
