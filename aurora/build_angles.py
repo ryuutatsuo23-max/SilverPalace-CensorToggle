@@ -13,7 +13,7 @@ import build as stable
 from test_angles import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.0-preview3"
+VERSION = "0.3.0-preview4"
 NAME = f"SilverPalace-CensorToggle-Aurora-v{VERSION}"
 STEM = "pakchunk0-CameraUnlock-WindowsClient_99_P"
 PAK = STEM + ".pak"
@@ -59,7 +59,7 @@ def compose(fade):
     # Keep the published fade-only driver byte-identical. Replace its entry
     # guard only in this combined build, before it acquires the camera.
     code = fade.rstrip().removesuffix(b"return Nav").replace(
-        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.0 preview 3")
+        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.0 preview 4")
     tick = code.index(b"local function tick(self, dt)")
     guard = code.index(b"    if not self.CurPlayerPos", tick)
     owner = code.index(b"    local handoff = ", guard)

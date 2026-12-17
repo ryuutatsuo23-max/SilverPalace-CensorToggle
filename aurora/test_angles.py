@@ -33,6 +33,12 @@ function protected()
     assert(cam.solid and cfg.CameraHideCheckRadius==140 and cfg.CollisionFadeRatio==0.25,files[log])
     assert(walker.mesh.DitherByCameraOption==0)
 end
+function shoulder(fraction)
+    local bone=cam.CoreModule.OriginCameraBoneInfo
+    bone.SocketOffset={Y=70*fraction,Z=40-75*fraction}
+    bone.SpringArmLength=420-200*fraction
+    fov=80+10*fraction
+end
 function has(s) assert(report and report:find(s,1,true),report) end
 function stop()
     assert(mod.OnUnInitialize(obj,17)==29 and ended==17)
@@ -195,6 +201,103 @@ CASES = {
             protected();assert(requests-start<=20 and lookups==0)
         end
         stop();has("combat starts=5");assert(saves<=14 and reports<=14)
+    """,
+    "direct exit refreshes immediately even with time left on the combat timer": """
+        fight(89);run(12);protected()
+        local n=requests
+        cam.solid=false;state=1;shoulder(1);run(1);solid();assert(requests==n+1)
+        cam.solid=false;run(1);solid();assert(requests==n+2)
+        run(30);solid();assert(requests==n+6)
+        stop();has("exploration returns=1");has("return requests=6")
+        has("last return from=protected")
+    """,
+    "simulated Ultimate exit through an unknown world and late camera reset": """
+        fight(89);run(20);protected()
+        fov=54.4;run(1);clear();local n=requests
+        control=71.2;fov=70;run(110);clear()
+        state=9;shoulder(1);tilt=71.2;run(210);clear();assert(requests==n)
+        state=1;run(1);solid();cam.solid=false;run(1);solid()
+        run(30);solid();stop()
+        has("last return from=other world state");has("return requests=6")
+        has("matched pullbacks=0")
+    """,
+    "continuous player tilt survives fight-to-shoulder blend with no off pulse": """
+        fight(-88);run(14);protected()
+        local writes=cam.SetIgnoreDither
+        function cam:SetIgnoreDither(flag,reason)
+            assert(flag,"unexpected release");return writes(self,flag,reason)
+        end
+        for i=1,24 do shoulder(i/24);run(1);protected() end
+        assert(lookups==0)
+        state=1;run(1);solid();cam.SetIgnoreDither=writes;stop()
+        has("matched pullbacks=1");has("last return from=pullback");has("combat starts=1")
+    """,
+    "a special lens or an unconfirmed camera cannot rearm on a shoulder pose": """
+        fight(80);shoulder(1);run(15);clear()
+        shoulder(0);run(12);protected();fov=54.5;run(1);clear()
+        shoulder(1);run(10);clear();state=1;run(1);solid();stop()
+        has("matched pullbacks=0")
+    """,
+    "a held shoulder pose expires and cannot renew its own timer": """
+        fight(86);run(18);protected()
+        shoulder(0.7);run(20);protected();run(20);clear();run(120);clear()
+        state=1;run(1);solid();stop();has("matched pullbacks=1")
+    """,
+    "skill widening, aim, owner change and missing geometry reject pullback": """
+        fight(87);run(20);protected();fov=86;run(1);clear()
+        fight(87);run(20);protected();shoulder(0.6)
+        function pc:IsLookInputIgnored() return true end
+        run(1);clear();pc.IsLookInputIgnored=nil
+        fight(87);run(20);protected();shoulder(0.6);aiming=true;run(1);clear()
+        aiming=false;fight(87);run(20);protected()
+        shoulder(0.6);pc.Pawn=makePawn(85);run(1);clear()
+        fight(87);run(20);protected();shoulder(0.6);cam.CoreModule=nil;run(1);clear()
+        fight(87);run(20);protected();shoulder(0.6);tilt=55;control=87;run(1);clear()
+        stop();has("matched pullbacks=0")
+    """,
+    "handoff waits for scripted actor, look lock and close-up even in normal state": """
+        fight(74);run(20);protected()
+        local proxy=target
+        state=1;target=makeActor(1);target.label="DialogueCamera"
+        run(1);clear();local n=requests;run(25);clear()
+        target=proxy;function pc:IsLookInputIgnored() return true end
+        run(25);clear();pc.IsLookInputIgnored=nil
+        fov=54.4;run(15);clear();assert(requests==n)
+        fov=60;run(1);solid();stop();has("last return from=return camera busy")
+    """,
+    "cinematic and other game camera gates override every recovery pulse": """
+        fight(-79);run(15);state=1;run(1);solid()
+        pc.bCinematicMode=true;run(1);clear();local n=requests;run(10);clear()
+        pc.bCinematicMode=false;pc.bShowMouseCursor=true;run(5);clear()
+        pc.bShowMouseCursor=false;observe=true;run(10);clear()
+        observe=false;state=9;run(60);clear();assert(requests==n)
+        state=1;run(1);solid();stop();has("return requests=1")
+    """,
+    "long scene and changed pawn do not inherit an extra burst": """
+        fight(70);run(20);state=9;run(380);clear()
+        state=1;run(1);solid();local n=requests;run(8);assert(requests==n)
+        fight(72);run(20);state=1;pc.Pawn=makePawn(85);run(1);solid()
+        n=requests;run(8);assert(requests==n)
+        stop();has("exploration returns=0")
+    """,
+    "separate exits at 30 to 240 fps refresh at most six times and resume normal cadence": """
+        for _,fps in ipairs({30,60,120,144,240}) do
+            fight(83);run(16);protected()
+            local n=requests;state=1;shoulder(1)
+            for i=1,math.floor(fps*0.55) do
+                if i==2 then cam.solid=false end
+                mod.OnCoreTick(obj,1/fps);solid()
+            end
+            assert(requests-n==6)
+            n=requests;for i=1,2*fps do mod.OnCoreTick(obj,1/fps) end
+            assert(requests-n>=7 and requests-n<=8)
+        end
+        stop();has("exploration returns=5");has("return requests=6")
+    """,
+    "failed refresh releases the same camera and still shuts down navigation": """
+        fight(70);run(16);protected();state=1;run(1);solid()
+        cam.interrupt=true;run(1);clear();assert(files[log]:find("paused after error"))
+        local n=requests;run(45);clear();assert(requests==n);stop()
     """,
 }
 

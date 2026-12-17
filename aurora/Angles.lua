@@ -21,7 +21,7 @@ return function(api)
     local function report(force)
         if not force and clock<nextWrite then return end
         nextWrite=clock+2
-        local body=table.concat({"Censor Toggle Aurora 0.3.0 preview 3",
+        local body=table.concat({"Censor Toggle Aurora 0.3.0 preview 4",
             "control=Aurora only","state="..mode,"units=degrees, down negative, up positive",
             "held=minimum excursion sustained across four samples",
             "foot "..span(records.foot),"mount "..span(records.mount),
@@ -29,7 +29,10 @@ return function(api)
             "fade gate="..combat.gate, "last fight check="..combat.last,
             "combat starts="..combat.starts, "last combat exit="..combat.cut,
             "last blocked tilt="..combat.blocked.." control="..number(combat.blockInput)..
-            " view="..number(combat.blockPitch).." fov="..number(combat.blockLens)},"\n")
+            " view="..number(combat.blockPitch).." fov="..number(combat.blockLens),
+            "matched pullbacks="..combat.pullbacks, "exploration returns="..combat.returns,
+            "last return from="..combat.previous.." after="..number(combat.returnDelay).."s",
+            "return requests="..combat.refreshes},"\n")
         if body~=last then
             local ok,done=pcall(api.write,output,body)
             if ok and done then last=body end

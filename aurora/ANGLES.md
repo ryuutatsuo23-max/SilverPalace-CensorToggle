@@ -1,8 +1,8 @@
 # Censor Toggle + Unlocked Angles
 
-Private Aurora test • 0.3.0 Preview 3 • Silver Palace Global for Windows
+Private Aurora test • 0.3.0 Preview 4 • Silver Palace Global for Windows
 
-Enable this single mod in Aurora and launch the game. It keeps the Preview 2 exploration and mounted camera settings, with up to 89.9° of tilt in either direction. Preview 3 adds fade removal for steep player-controlled views during combat. Use the normal camera controls. There is no menu, hotkey, saved angle setting or UE4SS dependency. Scenery and ground collision can still limit the view.
+Enable this single mod in Aurora and launch the game. Preview 4 targets the brief character fade as combat ends. It keeps the same camera settings for exploration and riding, with up to 89.9° of tilt in either direction. Use the normal camera controls. There is no menu, hotkey, saved angle setting or UE4SS dependency. Scenery and ground collision can still limit the view.
 
 Fade removal during a fight starts after a short steady tilt. Normal game fading can return at ordinary angles, while aiming, during special camera shots or if the mod cannot recognize the view. The mod checks how the camera behaves. It cannot identify an Ultimate or a line of dialogue by name.
 
@@ -11,16 +11,16 @@ Fade removal during a fight starts after a short steady tilt. Normal game fading
 Close Silver Palace before changing editions. Enable just one navigation mod. Leave Camera+ Survey, Solid Characters, previous test builds, other camera unlocks and UE4SS off. Keep the matching PAK, UTOC and UCAS together in the same folder.
 
 - To keep the game's original angles with reduced fading, disable this preview and enable Censor Toggle 0.2.2.
-- To return to Preview 2, close the game, disable Preview 3, remove its entry and import the saved Preview 2 ZIP. These builds use the same camera filenames.
+- To return to Preview 3, close the game, disable Preview 4, remove its entry and import the saved Preview 3 ZIP. These builds use the same camera filenames.
 - To turn both changes off, disable both editions and restart the game.
 
 ## What to check
 
-1. In a fight, hold the lowest camera angle for two seconds, then try the opposite angle. Check that the character stays solid, including after a swap.
-2. Aim and use an Ultimate. Check that the game controls each shot. Return to the steep view while the fight continues, then repeat after it ends.
+1. Finish a fight at a steep angle with a normal attack. Watch for transparency during the pullback and the first second of exploration.
+2. Try another fight with a character switch and an Ultimate near the end. Let the game control the animation. As soon as you regain control, return to the same angle and check for a flash of transparency.
 3. Check dialogue or a cutscene, an indoor view, walking NPCs, the mount and a tracked quest. Check that the camera and fading recover after each transition.
 
-The angle report in SilverPalace/Saved/DragoHorse_AnglesStatus.txt records the observed pitch range and the range held across four samples for each view. The combat row samples only while the mod requests protection. The report retains the number of activations, the last reason protection ended and the last steep tilt it skipped. SilverPalace/Saved/DragoHorse_CensorStatus.txt shows the current fade requests. Only an on-screen check can confirm the result.
+The angle report in SilverPalace/Saved/DragoHorse_AnglesStatus.txt records the observed pitch range and the range held across four samples for each view. The combat row samples only while the mod requests protection. The report also counts recognized pullbacks and returns to exploration. A direct return can skip the pullback. The last return time measures the interval since the last fight check, including any intervening scene. SilverPalace/Saved/DragoHorse_CensorStatus.txt shows the current fade requests. Only an on-screen check can confirm the result.
 
 ## Compatibility and credit
 
