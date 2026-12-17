@@ -20,7 +20,7 @@ MOUNT = "SilverPalace/Content/ScriptBytecode/PC/"
 NAV = "s_CSM_N_Navigation.luac"
 DEPENDENCY = BASE + ".luac"
 PAK = "pakchunk0-DragoHorseCensorToggle-WindowsClient_99_P.pak"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 RELEASE = f"SilverPalace-CensorToggle-Aurora-v{VERSION}-test.zip"
 META = {"Name": "Censor Toggle", "Version": f"{VERSION} test", "Author": "DragoHorse + Murasaki (navigation)"}
 

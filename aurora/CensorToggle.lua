@@ -3,20 +3,26 @@
 -- That build dedicates OnCoreTick to fading. Keep the rest of its class intact.
 local Nav = require("DragoHorse_CensorNav_v2")
 local shutdown = Nav.OnUnInitialize
-local pref, report = "DragoHorse_CensorToggle.txt", "DragoHorse_CensorStatus.txt"
-local enabled, lastKey, player, key, saved, lastReport
+-- Loading this PAK through Aurora is the only opt-in. The status file is
+-- output only, so a previous preview's saved choice cannot disable the PAK.
+local report = "DragoHorse_CensorStatus.txt"
+local player, lastReport
 local world, pawn, camera, reason, config, profile
 local fields, meshes, blocked = {}, {}, {}
 local elapsed, nextCamera, nextConfig, nextParts, nextReport = 0, 0, 0, 0, 0
-local failed, stage, presses = false, "waiting", 0
+local failed, stage = false, "waiting"
 local crowd, near, cursor, nextQuery, queryState = nil, {}, 1, 0, "waiting"
 local walkers = "AHumanFlowActor"
-local classes = {walkers, "ASceneNPCActor", walkers, "APatrolNPC"}
+local characters = "ANPCCharacter"
+local classes = {walkers, characters, "ASceneNPCActor", "APatrolNPC"}
+local sources, registry = {}, "waiting"
+local moving = {foot="none", mount="none", unknown="none"}
+local lastFlow = {foot="none", mount="none"}
 local lastFoot, lastWorld, flowActor
 local evidence, pawnType, flowState, mapState = "idle", "unknown", "idle", "idle"
 local seen = {foot=false, mount=false}
 local crossings = {foot="none", mount="none", unknown="none"}
-local walkState, retried = "idle", false
+local retried = false
 
 local function valid(obj)
     return obj and obj:IsValid() == true
@@ -39,19 +45,8 @@ local function call(o, k, ...)
     end
 end
 
-local function readChoice()
-    return _SP.LoadManager:LoadFileToString(pref, "DragoHorse_CensorToggle", _SP.PathUtil.DirectoryType.Saved)
-end
-
 local function write(name, text)
     return _SP.LoadManager:SaveStringToFile(name, text, _SP.PathUtil.DirectoryType.Saved) ~= false
-end
-
-local function choose()
-    enabled, presses = not enabled, presses + 1
-    local value = enabled and "0" or "1"
-    local ok, result = pcall(function() return write(pref, value) and readChoice() == value end)
-    saved = ok and result and "yes" or "session only"
 end
 
 -- Only report changes. Do not record locations, IDs, player names or quest data.
@@ -59,17 +54,21 @@ local function status(force)
     if not force and elapsed < nextReport then return end
     nextReport = elapsed + 2
     local data = table.concat({
-        "Censor Toggle Aurora 0.2.1 preview",
-        "Censor=" .. (enabled and "off" or "on"), "F6 changes=" .. presses,
-        "saved=" .. (saved or "default"), "camera=" .. stage, "view=" .. (profile or "unknown"),
+        "Censor Toggle Aurora 0.2.2 preview",
+        "control=Aurora only", "camera=" .. stage, "view=" .. (profile or "unknown"),
         "profile source=" .. evidence, "pawn class=" .. pawnType, "camera maps=" .. mapState,
         "foot seen=" .. (seen.foot and "yes" or "no"), "mount seen=" .. (seen.mount and "yes" or "no"),
-        "flow config=" .. flowState, "walkers=" .. walkState,
+        "game system=" .. registry, "flow config=" .. flowState,
+        "foot flow=" .. lastFlow.foot, "mount flow=" .. lastFlow.mount,
+        "HumanFlowActor=" .. (sources[walkers] or "waiting"),
+        "NPCCharacter=" .. (sources[characters] or "waiting"),
+        "SceneNPCActor=" .. (sources.ASceneNPCActor or "waiting"),
+        "PatrolNPC=" .. (sources.APatrolNPC or "waiting"),
+        "foot moving NPC=" .. moving.foot, "mount moving NPC=" .. moving.mount,
+        "unclassified moving NPC=" .. moving.unknown,
         "walker reset retried=" .. (retried and "yes" or "no"),
         "foot crossing=" .. crossings.foot, "mount crossing=" .. crossings.mount,
         "unclassified crossing=" .. crossings.unknown,
-        "pedestrian radius=" .. (fields.CameraHideCheckRadius and "adjusted" or "unchanged"),
-        "pedestrian contact=" .. (fields.CollisionFadeRatio and "adjusted" or "unchanged"),
         "NPC lookup=" .. queryState, "NPC parts=" .. (next(meshes) and "adjusted" or "unchanged")
     }, "\n")
     if data ~= lastReport then
@@ -90,7 +89,8 @@ end
 local function releaseConfig()
     local a = pcall(restoreField, "CollisionFadeRatio")
     local b = pcall(restoreField, "CameraHideCheckRadius")
-    if not (a and b) then return false end
+    local c = pcall(restoreField, "HorseCollisionFadeRadius")
+    if not (a and b and c) then return false end
     config = nil
     return true
 end
@@ -125,7 +125,7 @@ local function release()
     end
     if not (a and b and not camera) then return false end
     world, pawn, profile, crowd, near = nil, nil, nil, nil, {}
-    flowActor, evidence, pawnType, flowState, mapState, walkState = nil, "idle", "unknown", "idle", "idle", "idle"
+    flowActor, evidence, pawnType, flowState, mapState = nil, "idle", "unknown", "idle", "idle"
     blocked = setmetatable({}, {__mode="k"})
     nextConfig, nextParts, nextCamera, nextQuery = 0, 0, 0, 0
     cursor, queryState = 1, "idle"
@@ -237,27 +237,61 @@ end
 
 local function resolve(obj)
     if not obj then return end
-    if call(obj, "IsValid") == true then return obj end
+    -- Some weak references report IsValid themselves. Only unwrap when
+    -- this is not already a reflected UObject.
+    if call(obj, "IsValid") == true and (field(obj, "IsA") or field(obj, "GetClass")) then return obj end
     local value = call(obj, "Get")
     if call(value, "IsValid") == true then return value end
 end
 
-local function fromManager(manager, source)
+local function fromManager(manager, source, registered)
     if not manager then return end
-    if not field(manager, "NPCFlowConfig") and field(manager, "Get") then manager = resolve(manager) end
+    if not registered and not field(manager, "NPCFlowConfig") and field(manager, "Get") then
+        manager = resolve(manager)
+    end
     if not manager then return end
     if field(manager, "IsValid") and not call(manager, "IsValid") then return end
-    if field(manager, "GetWorld") and call(manager, "GetWorld") ~= world then return end
+    if field(manager, "GetWorld") then
+        local ownerWorld = call(manager, "GetWorld")
+        if ownerWorld ~= world and (ownerWorld or not registered) then
+            flowState = "different world"; return
+        end
+    end
     local cfg = resolve(field(manager, "NPCFlowConfig"))
     if not cfg then flowState = "manager without config"; return end
     local kind = cls("UNPCFlowConfig")
     if not ((kind and call(cfg, "IsA", kind)) or className(cfg) == "NPCFlowConfig") then
         flowState = "unexpected config type"; return
     end
-    local name = call(cfg, "GetName")
+    local name = call(cfg, "GetName") or call(call(cfg, "GetFName"), "ToString")
     if type(name) == "string" and name:match("^Default__") then return end
     flowState = source
     return cfg
+end
+
+-- Follow the same game-instance lookup as the bundled navigation module's
+-- OnInitialize. NPCFlowManager is a game system, separate from the actors
+-- it displays. It can own the live config even with zero HumanFlowActors.
+local function gameFlowConfig()
+    local instance = field(_SP, "OwningGameInstance") or field(world, "OwningGameInstance")
+    if not instance then registry = "instance unavailable"; return end
+    if field(instance, "IsValid") and not valid(instance) then registry = "instance expired"; return end
+    local current = field(world, "OwningGameInstance")
+    if current and current ~= instance then registry = "instance changed"; return end
+    local get = field(field(UE, "USPGameSystemManager"), "Get")
+    local kind = cls("UNPCFlowManager")
+    if not get or not kind then registry = "manager class unavailable"; return end
+    local systems = get(instance)
+    if not systems or (field(systems,"IsValid") and not valid(systems)) then
+        registry = "registry unavailable"; return
+    end
+    local manager = call(systems, "GetGameSystem", kind)
+    if not manager then registry = "flow system unavailable"; return end
+    if not valid(manager) or not (call(manager, "IsA", kind) or className(manager) == "NPCFlowManager") then
+        registry = "invalid flow system"; return
+    end
+    registry = "NPCFlowManager found"
+    return fromManager(manager, "game system", true)
 end
 
 local function isSubclass(kind, base)
@@ -274,6 +308,9 @@ end
 -- supply the manager even when the game doesn't export a Lua singleton.
 local function currentConfig()
     flowState = "manager unavailable"
+    local ok, registered = pcall(gameFlowConfig)
+    if not ok then registry = "registry lookup failed"
+    elseif registered then return registered end
     local system = field(_SP, "NPCFlowSystem")
     local cfg = fromManager(field(_SP, "NPCFlowManager"), "game manager")
              or fromManager(field(system, "NPCFlowManager"), "flow system")
@@ -290,11 +327,6 @@ local function currentConfig()
             if cfg then return cfg end
         end
     end
-    local kind = cls("ANPCFlowManager")
-    if kind and UE.UGameplayStatics.GetActorOfClass then
-        cfg = fromManager(UE.UGameplayStatics.GetActorOfClass(world, kind), "manager actor")
-        if cfg then return cfg end
-    end
     local manager = cls("UNPCFlowManager")
     if not manager then return end
     local library = field(UE, "USubsystemBlueprintLibrary")
@@ -309,11 +341,14 @@ end
 
 local function claim(name, lo, hi)
     local original = config[name]
-    if fields[name] ~= nil or type(original) ~= "number" or original ~= original or
-       original < lo or original > hi or original == 1 then return end
+    if fields[name] ~= nil then return original == 1 and "adjusted" or "changed elsewhere" end
+    if type(original) ~= "number" or original ~= original or
+       original < lo or original > hi then return "unsupported" end
+    if original == 1 then return "already 1" end
     fields[name] = original
     config[name] = 1
     assert(config[name] == 1)
+    return "adjusted"
 end
 
 local function pedestrians()
@@ -328,15 +363,30 @@ local function pedestrians()
         assert(releaseConfig())
         config = cfg
     end
-    if not config then return end
+    if not config then
+        if profile then lastFlow[profile] = flowState end
+        return
+    end
     -- This is a pedestrian opacity ratio, including when a rider overlaps a
     -- walker. Never alter physics or change contact settings for unknown views.
     if not profile then restoreField("CollisionFadeRatio") end
-    local radius = pcall(claim, "CameraHideCheckRadius", 1, 1000)
-    local contact = not profile or pcall(claim, "CollisionFadeRatio", 0, 1)
-    if not radius or not contact then
+    if profile ~= "mount" then restoreField("HorseCollisionFadeRadius") end
+    local radius, radiusState = pcall(claim, "CameraHideCheckRadius", 1, 1000)
+    local contact, contactState = true, "skipped"
+    if profile then contact, contactState = pcall(claim, "CollisionFadeRatio", 0, 1) end
+    -- Some horse fade settings belong to scenarios. Never edit scenario data.
+    -- Only use a horse radius if it exists directly on this live NPCFlowConfig.
+    local horse, horseState = true, "absent"
+    if profile == "mount" and type(field(config, "HorseCollisionFadeRadius")) == "number" then
+        horse, horseState = pcall(claim, "HorseCollisionFadeRadius", 1, 1000)
+    end
+    if not radius or not contact or not horse then
         flowState = "adjustment rejected"
         assert(releaseConfig())
+        if profile then lastFlow[profile] = flowState end
+    elseif profile then
+        lastFlow[profile] = flowState .. ", radius " .. radiusState .. ", contact " .. contactState
+        if profile == "mount" then lastFlow.mount = lastFlow.mount .. ", horse radius " .. horseState end
     end
 end
 
@@ -344,20 +394,66 @@ local function distance2(a, b)
     return (a.X - b.X)^2 + (a.Y - b.Y)^2 + (a.Z - b.Z)^2
 end
 
+-- A dedicated flow actor is only one possible representation. Some street
+-- NPCs have a pedestrian subtype, others only show movement across samples.
+-- Use world-space motion, so rotating the camera or riding past a stationary
+-- NPC never classifies it as walking. Keep a short grace period for stops.
+local function movement(a, record, p)
+    if record.name == walkers then return "flow actor" end
+    if not record.checked then
+        record.checked = true
+        local subtype = field(a, "NPCSubType")
+        local types = field(UE, "ENPCSubType")
+        if subtype ~= nil and types then
+            if subtype == field(types, "eNPC_SubType_Pedestrian_Moving") or
+               subtype == field(types, "eNPC_SubType_Pedestrian_Moving_Rainy") then
+                record.pedestrian = "moving subtype"
+            elseif subtype == field(types, "eNPC_SubType_Pedestrian_Staying") then
+                record.standing = true
+            end
+        end
+    end
+    if record.pedestrian then return record.pedestrian end
+    if record.x then
+        local dist = (p.X-record.x)^2 + (p.Y-record.y)^2
+        local dt = elapsed - record.sample
+        if dt > 0 and dt <= 0.5 and dist >= 2^2 and dist <= (900*dt+2)^2 then
+            record.moved = elapsed + 0.8
+        elseif dist > (900*dt+2)^2 then record.moved = nil end
+    else
+        local velocity = call(a, "GetVelocity")
+        local vx, vy = field(velocity, "X"), field(velocity, "Y")
+        if type(vx) == "number" and type(vy) == "number" then
+            local speed = vx*vx + vy*vy
+            if speed >= 20^2 and speed <= 900^2 then record.moved = elapsed + 0.8 end
+        end
+    end
+    record.x, record.y, record.sample = p.X, p.Y, elapsed
+    if record.moved and elapsed < record.moved then return "motion" end
+end
+
 -- Rank actual overlap first, then the line of sight, then camera proximity.
 -- Keep a wider shortlist of potential crossings between class lookups. Only
 -- actors in the first three bands can have their meshes changed.
-local function candidate(a, group, center, eye)
+local function candidate(a, group, center, eye, forward, record)
     if not valid(a) or a == pawn or a == lastFoot or field(a, "bHidden") == true or not a:IsA(group) then return end
     if field(a, "GetWorld") and a:GetWorld() ~= world then return end
     if field(a, "IsPlayerControlled") and a:IsPlayerControlled() ~= false then return end
     local p = a:K2_GetActorLocation()
     local d, v = distance2(p, center), distance2(p, eye)
     if math.min(d, v) > 1600^2 then return end
+    if record then record.walking = movement(a, record, p) end
     local dx, dy, dz = p.X-center.X, p.Y-center.Y, p.Z-center.Z
     local flat = dx*dx + dy*dy
-    if flat <= 140^2 and math.abs(dz) <= (profile == "mount" and 240 or 150) then
-        return flat, "contact"
+    -- Follow the length of the mount, including a pedestrian brushing its
+    -- head or tail. This is only a visibility test, never a physics change.
+    local contact = flat
+    if forward then
+        local t = math.max(-110, math.min(110, dx*forward.X + dy*forward.Y))
+        contact = (dx-t*forward.X)^2 + (dy-t*forward.Y)^2
+    end
+    if contact <= 140^2 and math.abs(dz) <= (profile == "mount" and 240 or 150) then
+        return contact, "contact"
     end
     local x, y, z = eye.X-center.X, eye.Y-center.Y, eye.Z-center.Z
     local n = x*x + y*y + z*z
@@ -378,7 +474,7 @@ local function query()
     cursor = cursor % #classes + 1
     local group = cls(name)
     if not group then
-        if name == walkers then walkState = "class unavailable" end
+        sources[name] = "class unavailable"
         if queryState == "idle" or queryState == "waiting" then queryState = "class unavailable" end
         return
     end
@@ -386,12 +482,12 @@ local function query()
     local n = size(actors)
     if n < 0 or n > 512 then
         queryState = "population limit"
-        if name == walkers then walkState = queryState end
+        sources[name] = queryState
         return
     end
     local list = {}
     for i=1,n do list[i] = item(actors, i) or false end
-    if name == walkers then walkState = n > 0 and "found" or "empty" end
+    sources[name] = n > 0 and "found" or "empty"
     crowd = {class=group, name=name, list=list, index=1, found={}}
     queryState = "available"
 end
@@ -405,7 +501,7 @@ local function adjustPart(m, row, keep, options, instanced)
     local current, old = meshes[m], m.DitherByCameraOption
     -- If contact reset this walker's mesh to its own FollowMesh default,
     -- retry once for this encounter. Never fight an explicit ForceOn change.
-    if current and current.owner == actor and not current.retried and row.name == walkers
+    if current and current.owner == actor and not current.retried and row.walking
         and row.band == "contact" and old == options.FollowMesh and old == current.old then
         current.retried, retried = true, true
         m:SetDitherByCameraOption(current.wrote)
@@ -440,8 +536,9 @@ local function parts(row, keep, kind, options, instanced)
 end
 
 local function handleCrossing(row, covered)
-    if row.name ~= walkers or row.band ~= "contact" then return end
+    if not row.walking or row.band ~= "contact" then return end
     local key = profile or "unknown"
+    moving[key] = row.name .. " (" .. row.walking .. ")"
     local contact = profile and field(config, "CollisionFadeRatio") == 1
     crossings[key] = contact and (covered and "contact + mesh" or "contact only")
                   or (covered and "mesh only" or "no override")
@@ -451,19 +548,23 @@ local function nearby()
     local center = pawn:K2_GetActorLocation()
     local eye = player.PlayerCameraManager:GetCameraLocation()
     if distance2(center, eye) > 1000^2 then return end
+    local forward = profile == "mount" and call(pawn, "GetActorForwardVector")
+    if forward and (type(field(forward, "X")) ~= "number" or type(field(forward, "Y")) ~= "number") then
+        forward = nil
+    end
     if not crowd and elapsed >= nextQuery then
         nextQuery = elapsed + 0.50
         local name = classes[cursor]
         if not pcall(query) then
             queryState = "lookup failed"
-            if name == walkers then walkState = queryState end
+            sources[name] = queryState
         end
     end
     if crowd then
         local last = math.min(crowd.index + 23, #crowd.list)
         for i=crowd.index,last do
             local actor = crowd.list[i]
-            local ok, rank = pcall(candidate, actor, crowd.class, center, eye)
+            local ok, rank = pcall(candidate, actor, crowd.class, center, eye, forward)
             if ok and rank then
                 local found = crowd.found
                 local slot = math.min(#found+1, 25)
@@ -476,18 +577,26 @@ local function nearby()
         end
         crowd.index = last + 1
         if last == #crowd.list then
-            if crowd.name == walkers then
+            if crowd.name == walkers or (crowd.name == characters and not flowActor) then
                 local closest = crowd.found[1] and crowd.found[1].actor
                 if closest and closest ~= flowActor and not config then nextConfig = 0 end
-                flowActor = closest
+                if closest or not call(flowActor, "IsValid") then flowActor = closest end
             end
             -- Retain the last complete result until the next is ready. This
             -- avoids flicker while spreading a busy street over several ticks.
-            for actor, record in pairs(near) do
-                if record.class == crowd.class then near[actor] = nil end
-            end
+            local fresh = {}
             for _, row in ipairs(crowd.found) do
-                near[row.actor] = {class=crowd.class, name=crowd.name, rank=row.rank, expires=elapsed+3.5}
+                local record = near[row.actor] or {}
+                -- A base NPC query may also return specialized actors.
+                -- Retain the more specific classification and motion sample.
+                if not record.name or record.name == characters or crowd.name == walkers then
+                    record.class, record.name = crowd.class, crowd.name
+                end
+                record.rank, record.expires = row.rank, elapsed+3.5
+                near[row.actor], fresh[row.actor] = record, true
+            end
+            for actor, record in pairs(near) do
+                if record.class == crowd.class and not fresh[actor] then near[actor] = nil end
             end
             -- Bound the *combined* shortlist, including static and patrol NPCs.
             local ranked = {}
@@ -503,15 +612,20 @@ local function nearby()
     nextParts = elapsed + 0.09
     local choice, keep = {}, {}
     for actor, record in pairs(near) do
-        local ok, rank, band = pcall(candidate, actor, record.class, center, eye)
+        local ok, rank, band = pcall(candidate, actor, record.class, center, eye, forward, record)
         if ok and rank and record.expires > elapsed then
             record.rank = rank
-            if band then
-                choice[#choice+1] = {actor=actor, rank=rank, name=record.name, band=band}
+            if band and (record.name ~= characters or record.walking or record.standing) then
+                choice[#choice+1] = {actor=actor, rank=rank, name=record.name, band=band, walking=record.walking}
             end
         else near[actor] = nil end
     end
-    table.sort(choice, function(a,b) return a.rank < b.rank end)
+    table.sort(choice, function(a,b)
+        local left = a.walking and a.band == "contact" or false
+        local right = b.walking and b.band == "contact" or false
+        if left ~= right then return left end
+        return a.rank < b.rank
+    end)
     if #choice == 0 then return restoreParts() end
     local options, kind = UE.EDitherByCameraOption, cls("USkinnedMeshComponent")
     local static, instanced = cls("UStaticMeshComponent"), cls("UInstancedStaticMeshComponent")
@@ -532,18 +646,6 @@ local function nearby()
     return restoreParts(keep)
 end
 
-local function input(pc)
-    if not key then
-        key = UE.EKeys and UE.EKeys.F6
-        if not key then key = UE.FKey(); key.KeyName = "F6" end
-    end
-    local down = pc:IsInputKeyDown(key)
-    assert(type(down) == "boolean")
-    local pressed = lastKey == false and down
-    lastKey = down
-    if pressed then choose() end
-end
-
 local function tick(self, dt)
     elapsed = elapsed + math.min(1, math.max(0, dt))
     local w = _SP.GetWorld()
@@ -554,21 +656,14 @@ local function tick(self, dt)
        (pc.IsLocalController and not pc:IsLocalController()) or pc.bCinematicMode or
        pc.bShowMouseCursor or not cam or cam:IsObserveCameraActive() or
        not UE.EWorldState.EWS_Normal or _SP.WorldStateSystem:GetCurrentWorldState() ~= UE.EWorldState.EWS_Normal then
-        lastKey = nil
         return suspend("paused")
     end
-    if enabled == nil then
-        local ok, value = pcall(readChoice)
-        -- An enabled Aurora entry starts solid, like the successful baseline.
-        enabled = not (ok and value == "1")
+    local handoff = pc ~= player or w ~= lastWorld
+    if handoff then
+        player, lastWorld, lastFoot = pc, w, nil
+        sources = {}
     end
-    if pc ~= player or w ~= lastWorld then
-        player, lastWorld, lastFoot, lastKey = pc, w, nil, nil
-    end
-    local ok = pcall(input, pc)
-    if not ok then lastKey = nil end
-    if not enabled then return suspend("normal fading") end
-    if world ~= w or current ~= pawn or cam ~= camera then
+    if handoff or world ~= w or current ~= pawn or cam ~= camera then
         assert(release())
         reason = assert(UE.ECameraIgnoreDitherReason.CameraDebugger)
         world, pawn, camera = w, current, cam
@@ -577,7 +672,7 @@ local function tick(self, dt)
         nextCamera = elapsed + 0.25
         assert(camera:SetIgnoreDither(true, reason) ~= false)
     end
-    stage = ok and "solid requested" or "solid, input unavailable"
+    stage = "solid requested"
     if elapsed >= nextConfig then
         nextConfig = elapsed + 1
         pedestrians()
@@ -599,17 +694,17 @@ end
 
 function Nav:OnCoreTick(dt)
     if failed then return end
-    local before = presses
+    local before = stage
     if not pcall(tick, self, dt) then
         failed = true
         stage = cleanup() and "paused after error" or "restore failed, restart game"
     end
-    status(failed or before ~= presses)
+    status(failed or (before == "waiting" and stage == "solid requested"))
 end
 
 function Nav:OnUnInitialize(...)
     status(true)
-    lastKey, player, lastWorld, lastFoot = nil, nil, nil, nil
+    player, lastWorld, lastFoot = nil, nil, nil
     if not cleanup() then
         failed, stage = true, "restore failed, restart game"
         status(true)
