@@ -20,8 +20,9 @@ MOUNT = "SilverPalace/Content/ScriptBytecode/PC/"
 NAV = "s_CSM_N_Navigation.luac"
 DEPENDENCY = BASE + ".luac"
 PAK = "pakchunk0-DragoHorseCensorToggle-WindowsClient_99_P.pak"
-RELEASE = "SilverPalace-CensorToggle-Aurora-v0.2.0-test.zip"
-META = {"Name": "Censor Toggle", "Version": "0.2.0 test", "Author": "DragoHorse + Murasaki (navigation)"}
+VERSION = "0.2.1"
+RELEASE = f"SilverPalace-CensorToggle-Aurora-v{VERSION}-test.zip"
+META = {"Name": "Censor Toggle", "Version": f"{VERSION} test", "Author": "DragoHorse + Murasaki (navigation)"}
 
 
 def require(ok, message):
@@ -63,6 +64,7 @@ def build(repak, upstream, license_file):
     require(sha256(base).hexdigest() == BASE_SHA, "Unexpected navigation component")
     code = (HERE / "CensorToggle.lua").read_bytes()
     code.decode("utf-8")
+    require(f"Censor Toggle Aurora {VERSION} preview".encode() in code, "Lua status version mismatch")
     run(code, base)
     with TemporaryDirectory(dir=DIST, prefix="aurora-") as tmp:
         stage = safe(Path(tmp))

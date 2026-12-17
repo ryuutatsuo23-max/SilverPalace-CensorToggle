@@ -8,8 +8,8 @@ BASE = "DragoHorse_CensorNav_v2"
 
 FIXTURE = r"""
 local function valid(self) return not self.gone end
-local function pos(x) return {X=x, Y=0, Z=0} end
-local function array(items)
+function pos(x) return {X=x, Y=0, Z=0} end
+function array(items)
     return {Length=function() return #items end, Get=function(_,i)
         assert(i>=1 and i<=#items); return items[i] end}
 end
@@ -28,16 +28,23 @@ end
 function makeActor(x, cls)
     local a={bHidden=false, location=x, kind=cls or "AHumanFlowActor", IsValid=valid}
     function a:GetWorld() return self.otherWorld or world end
+    function a:GetClass() return {GetName=function()return self.label end} end
+    function a:GetAttachParentActor() return self.parent end
+    function a:GetController() return self.controller end
     function a:IsPlayerControlled() return self.player==true end
     function a:IsA(k) return k==self.kind end
-    function a:K2_GetActorLocation() positions=positions+1;return pos(self.location) end
+    function a:K2_GetActorLocation()
+        positions=positions+1
+        return {X=self.location, Y=self.y or 0, Z=self.z or 0}
+    end
     local m={bVisible=true, bHiddenInGame=false, bOwnerNoSee=false, IsValid=valid,
              GetOwner=function(self) return self.other or a end, DitherByCameraOption=0, writes=0}
     function m:SetDitherByCameraOption(v) self.DitherByCameraOption=v; self.writes=self.writes+1 end
     a.mesh=m
     function a:K2_GetComponentsByClass(k)
+        if k=="UStaticMeshComponent" then return array(self.static or {}) end
         assert(k=="USkinnedMeshComponent")
-        return array({self.mesh})
+        return array(self.staticOnly and {} or {self.mesh})
     end
     return a
 end
@@ -128,9 +135,124 @@ CASES = {
     """,
     "mount and foot, unknown profile, alternate key": """
         UE.EKeys=nil;run(10);solid()
-        pc.Pawn=makePawn(67);run(1);assert(cam.solid and cfg.CameraHideCheckRadius==1 and cfg.CollisionFadeRatio==0.25)
-        pc.Pawn=makePawn(99);run(1);assert(cfg.CollisionFadeRatio==0.25)
+        pc.Pawn=makePawn(67);run(1);solid()
+        pc.Pawn=makePawn(99);run(1);assert(cam.solid and cfg.CollisionFadeRatio==0.25)
         pc.Pawn=makePawn(87);run(1);solid();press();clear()
+    """,
+    "no maps, same class for character and mount, dismount, both crossings retained": """
+        local foot, mount = makePawn(99),makePawn(99)
+        foot.label="SPCharacter";mount.label="SPCharacter"
+        foot.K2_GetComponentsByClass=function()error("not exposed")end
+        pc.Pawn=foot;run(10);solid()
+        assert(files[log]:find("view=foot") and files[log]:find("profile source=pawn class"))
+        press();clear()
+        foot.parent=mount;pc.Pawn=mount;walker.z=210;press();solid()
+        assert(files[log]:find("view=mount") and files[log]:find("attached rider"))
+        assert(files[log]:find("mount crossing=contact + mesh",1,true))
+        assert(walker.mesh.DitherByCameraOption==2)
+        press();clear();assert(walker.mesh.DitherByCameraOption==0)
+        pc.Pawn=foot;foot.parent=nil;walker.z=0;press();solid()
+        assert(files[log]:find("view=foot") and files[log]:find("mount seen=yes"))
+        assert(files[log]:find("foot crossing=contact + mesh",1,true))
+    """,
+    "start mounted without prior foot, accept attached rider only from local controller": """
+        local mount,rider=makePawn(99),makePawn(87)
+        pc.Pawn=mount; rider.label="SPCharacter"; rider.parent=mount;rider.controller=pc
+        function mount:GetAttachedActors() return array({rider}) end
+        run(3);solid();assert(files[log]:find("view=mount"))
+        rider.controller={};run(135);assert(cfg.CollisionFadeRatio==0.25 and files[log]:find("view=unknown"))
+        mount.label="SPMountCharacter";run(135);solid();assert(files[log]:find("view=mount"))
+    """,
+    "unavailable map methods and multiple proxies": """
+        local map=setmetatable({},{__index=function(_,k)
+            if k=="Length" then return function()return 67 end end
+            error("field unavailable")
+        end})
+        function pc.Pawn:K2_GetComponentsByClass()
+            return array({{}, {CameraEntryPointData={EPConfigs=map},EntryPointConfigMap={}}})
+        end
+        run(2);solid();assert(files[log]:find("view=mount") and files[log]:find("total 67"))
+    """,
+    "pedestrian reaches player between lookups and moves out again": """
+        walker.location=300;run(2);assert(walker.mesh.writes==0)
+        walker.location=12;run(7);assert(lookups==1 and walker.mesh.DitherByCameraOption==2)
+        walker.location=300;run(7);assert(walker.mesh.DitherByCameraOption==0)
+        pc.Pawn.location=300;run(7);assert(lookups==1 and walker.mesh.DitherByCameraOption==2)
+        press();clear();assert(walker.mesh.DitherByCameraOption==0)
+    """,
+    "finite camera segment and hidden, foreign and instanced components": """
+        pc.PlayerCameraManager.GetCameraLocation=function()return pos(-800)end
+        walker.location=-400;walker.z=120;other.location=-400;other.y=110
+        UE.UStaticMeshComponent={StaticClass=function()return "UStaticMeshComponent" end}
+        UE.UInstancedStaticMeshComponent={StaticClass=function()return "UInstancedStaticMeshComponent" end}
+        walker.staticOnly=true;walker.static={}
+        for i=1,5 do
+            local m=makeActor(1).mesh;m.other=walker
+            function m:IsA(cls) return self.instanced and cls=="UInstancedStaticMeshComponent" end
+            walker.static[i]=m
+        end
+        local s=walker.static
+        s[1].instanced=true;s[2].other=other;s[3].bHiddenInGame=true;s[4].bOwnerNoSee=true
+        s[5].bVisible=nil;s[5].IsVisible=function()return true end
+        run(15);solid();assert(s[5].DitherByCameraOption==2 and other.mesh.writes==0)
+        for i=1,4 do assert(s[i].writes==0) end
+        walker.location=-1200;run(10);assert(s[5].DitherByCameraOption==0)
+    """,
+    "walker manager with weak config, no singleton, normal camera on release": """
+        _SP.NPCFlowManager=nil
+        walker.NPCFlowManager={IsValid=valid,GetWorld=function()return world end,
+            NPCFlowConfig={Get=function() return cfg end}}
+        run(130);solid();assert(files[log]:find("flow config=walker manager"))
+        press();clear();assert(walker.mesh.DitherByCameraOption==0)
+    """,
+    "one contact reset recovery, no repeated writes or competing with ForceOn": """
+        walker.location=-165;run(8);solid();assert(walker.mesh.writes==1)
+        walker.location=12;walker.mesh.DitherByCameraOption=0;run(8)
+        assert(walker.mesh.writes==2 and walker.mesh.DitherByCameraOption==2)
+        walker.mesh.DitherByCameraOption=0;run(150)
+        assert(walker.mesh.writes==2 and files[log]:find("walker reset retried=yes"))
+        press();clear();assert(walker.mesh.writes==2)
+        press();solid();walker.mesh.DitherByCameraOption=1;run(30)
+        press();clear();assert(walker.mesh.writes==3 and walker.mesh.DitherByCameraOption==1)
+    """,
+    "typed world subsystem and keyed Lua maps": """
+        local manager=_SP.NPCFlowManager
+        _SP.NPCFlowManager=nil
+        UE.UNPCFlowManager={StaticClass=function()return "managerClass" end}
+        UE.UWorldSubsystem={StaticClass=function()return "worldBase" end}
+        UE.UKismetMathLibrary={ClassIsChildOf=function(c,b)return c=="managerClass" and b=="worldBase" end}
+        UE.USubsystemBlueprintLibrary={GetWorldSubsystem=function(w,c)
+            assert(w==world and c=="managerClass");return manager end}
+        local data={}
+        for i=1,67 do data["key"..i]=i end
+        pc.Pawn.CameraProxyComponent={CameraEntryPointData={EPConfigs=data},EntryPointConfigMap={}}
+        run(20);solid();assert(files[log]:find("world subsystem") and files[log]:find("view=mount"))
+        press();clear()
+    """,
+    "busy mounted street, prefetch and active budgets across all three classes": """
+        actors={}
+        local names={"AHumanFlowActor","APatrolNPC","ASceneNPCActor"}
+        for i=1,510 do actors[i]=makeActor(55+i%90,names[i%3+1]) end
+        walker.z=190;actors[511]=walker
+        pc.Pawn=makePawn(67);checkInterval=true;run(600);solid()
+        local touched=0
+        for _,actor in ipairs(actors) do
+            if actor.mesh.DitherByCameraOption==2 then touched=touched+1 end
+        end
+        assert(peak<=50 and lookups<=20 and touched==8 and walker.mesh.writes==1)
+        assert(files[log]:find("mount crossing=contact + mesh",1,true))
+        press();clear()
+        for _,actor in ipairs(actors) do assert(actor.mesh.DitherByCameraOption==0) end
+    """,
+    "wrong world, wrong config type and defaults are never changed": """
+        _SP.NPCFlowManager.GetWorld=function()return {}end
+        run(3);assert(cfg.CameraHideCheckRadius==140)
+        _SP.NPCFlowManager.GetWorld=nil;cfg.IsA=function()return false end
+        run(70);assert(cfg.CameraHideCheckRadius==140)
+        cfg=makeConfig();cfg.GetName=function()return "Default__NPCFlowConfig" end
+        _SP.NPCFlowManager.NPCFlowConfig=cfg;run(70)
+        assert(cam.solid and walker.mesh.DitherByCameraOption==2)
+        assert(cfg.CameraHideCheckRadius==140 and cfg.CollisionFadeRatio==0.25)
     """,
     "world and controller handoff": """
         run(10);solid()
