@@ -1,66 +1,38 @@
 # Silver Palace Censor Toggle
 
-Press **F6** during gameplay to switch close-up camera fading on or off. This standalone version of the [Silver Palace Camera+](https://github.com/ryuutatsuo23-max/SilverPalace-CenteredCamera) Censor switch leaves your zoom and camera position alone.
+**[Download v0.2.2 for Aurora](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip)** · [Release notes and checksum](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.2.2) · [Report a problem](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md)
 
-**[Download v0.1.1 with UE4SS](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.1.1/SilverPalace-CensorToggle-v0.1.1-Install.zip)** · [Small Lua ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.1.1/SilverPalace-CensorToggle-v0.1.1.zip) · [Release notes and checksums](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.1.1) · [Report a problem](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/issues/new?template=fade.md)
+Keep your character, nearby NPCs and your mount visible when the camera gets close. Walking pedestrians stay solid when you cross paths on foot or ride through them. Your camera position, zoom and outfits stay the same. Scenery can still fade when it blocks your view.
 
-Choose the installer for automatic setup. Choose the small ZIP if you already have UE4SS 4.0.0 and prefer to copy the files yourself. Both downloads include the same F6 toggle.
+**Aurora is the switch.** This version is a single PAK. It needs no UE4SS, installer or extra hotkey. F6 stays available for Camera Mode.
 
-HUD Control v1.0 uses **F7** to hide the HUD and **F8** to open its menu. This version reserves both keys. A saved F7 or F8 now uses F6, even if the old key still appears in the file. Existing custom keys outside that pair still work. For an older v0.1.0 download, change its hotkey file to F6 before playing with HUD Control.
-
-| Setting | What you see |
+| Censor Toggle in Aurora | After you launch the game |
 | --- | --- |
-| **Censor on** (default) | The game fades characters normally. |
-| **Censor off** | Your character, nearby NPCs and your mount stay visible up close, including when pedestrians walk through you. |
+| **Enabled** | Reduces close-up fading during exploration and riding. |
+| **Disabled** | The game handles fading normally. |
 
-Your choice saves automatically. Scenery can still fade when it blocks your view. This switch only controls camera fading. Outfits and game assets stay unchanged.
+## Install or update
 
-## Before installing
+1. Close Silver Palace. Disable any other copy of Censor Toggle, Solid Characters or another mod that overrides the navigation script or character fading. Use only one at a time.
+2. In Aurora’s Silver Palace Mod Manager, choose **Add Mods → Install from Archive**. Select **SilverPalace-CensorToggle-Aurora-v0.2.2.zip** without extracting it. GitHub’s source archives are for developers.
+3. Enable **Censor Toggle** and launch through Aurora. To restore normal fading, close the game, disable the entry and relaunch.
 
-- The original v0.1.0 toggle was tested in **Silver Palace Global 1.0.1.11, Windows x64** with **UE4SS 4.0.0**. The v0.1.1 installer and hotkey changes passed offline checks. Joint gameplay with HUD Control still needs confirmation. This unofficial mod can cause crashes or account penalties.
-- **Already using Camera+?** Use **Home → Censor** there. The standalone script stops if it finds the standard CenteredCamera script or enable marker, even when its menu switch is off. Choose one version.
-- Disable CameraUnlock and other fade plug-ins, including ASI versions. Check any custom HUD Control bindings before using F6.
+## Switching from UE4SS
 
-## Easy install with UE4SS included
+Disable the old FadeToggle before enabling this version. The v0.1.1 installer’s **Remove** option leaves the shared UE4SS loader in place. In our tests, loading UE4SS by itself interfered with Aurora mods on this client. The tested setup used Aurora with UE4SS disabled. Check whether your other mods need that loader before changing it.
 
-1. Close Silver Palace. Extract the entire **SilverPalace-CensorToggle-v0.1.1-Install.zip** outside the game folder.
-2. Run **Setup.exe** beside its **Files** folder. Confirm the detected game folder or use **Browse**.
-3. Click **Check**, then **Install / update**. Review the files and confirm. Setup keeps existing compatible settings, your custom key and your saved fade choice.
-4. Launch normally. Press **F6** during gameplay to compare the two settings. If you have a custom binding, use the key shown by Setup.
+The Aurora version ignores your old hotkey and saved choice. If you use Camera+ for fading, choose either its **Home → Censor** control or this standalone mod. The [older UE4SS v0.1.1 release](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/tag/v0.1.1) and [its installation guide](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/blob/v0.1.1/README.md) remain available.
 
-To uninstall, close the game and use **Remove**. It leaves shared UE4SS files, other mods and your preferences installed. Choose one installation method.
+## Compatibility and support
 
-## Install the small Lua ZIP with an existing UE4SS setup
+Tested on **Silver Palace Global 1.0.1.11, Windows x64**. Walking NPCs stayed solid on foot and from every mounted direction tested. Other versions, locations and character combinations may behave differently. Camera Mode, combat and some scripted views can temporarily pause the effect.
 
-1. Close Silver Palace. Extract the small Lua ZIP outside the game folder.
-2. For an upgrade, back up your existing FadeToggle folder outside Mods and keep your Censor.txt and custom Hotkey.txt. Copy the entire **FadeToggle** folder into `SilverPalace\Binaries\Win64\ue4ss\Mods\` in your game installation. Check that the files look like this.
+This mod shares a navigation script with Solid Characters. If quest tracking or startup breaks after an update, disable Censor Toggle and relaunch. When reporting an issue, include your game version, other mods, whether you were on foot or mounted, and what you saw. The last status is in `SilverPalace/Saved/DragoHorse_CensorStatus.txt`. Check its timestamp and hide your UID and local paths before sharing.
 
-```text
-ue4ss/
-└── Mods/
-    └── FadeToggle/
-        ├── Scripts/
-        │   └── main.lua
-        ├── enabled.txt
-        └── Hotkey.txt
-```
+This is an unofficial mod. Updates can break compatibility. Use it at your own risk, including possible crashes or account penalties.
 
-3. Launch the game normally. Stand near an NPC, close menus and press **F6** once. Move the camera close, then press **F6** again to compare.
+## Credits and source
 
-## Change the key or reset the setting
+By **DragoHorse**. Thanks to **Murasaki** for [Solid Characters v2](https://github.com/MurasakiYou/silver-palace-bureau/releases/tag/v1.0.0). The ZIP includes the unchanged navigation module, its original license and the license for Censor Toggle. Silver Palace and its assets belong to their owners.
 
-With the game closed, replace `F6` in `FadeToggle/Hotkey.txt` with a single function key from **F1** through **F12** except **F7** and **F8**. An invalid or reserved key falls back to **F6**. To reset normal fading, delete only `FadeToggle/Censor.txt` while the game is closed. This file appears after the first successful save. It stores `1` for on and `0` for off.
-
-For a manual install, close the game and move **FadeToggle** out of **Mods**. Keep the folder to preserve your choice.
-
-## Troubleshooting
-
-- The switch has no menu or pop-up. Search `ue4ss/UE4SS.log` for `[FadeToggle]` to see the key, current setting and save result. A “session only” entry means the setting could not be saved.
-- The script pauses for recognized aiming, combat and cinematic views. Camera clipping, distance limits and hidden parts still apply.
-- Unexpected game or loader file sizes stop the script. A size match cannot guarantee compatibility after an update. If it stops working, share your game and loader versions, the setting you used and the relevant FadeToggle log lines. Hide your UID and local paths.
-
-## Source
-
-See [installer build and verification](INSTALLER.md) for the setup ZIP. The installed script is [FadeToggle/Scripts/main.lua](FadeToggle/Scripts/main.lua). Run `python pack.py` with Python 3.10+ to build the small ZIP and SHA-256 file in `dist/`. The package contains only the three mod files above, this guide and the [MIT license](LICENSE).
-
-By DragoHorse. Thanks to the [UE4SS team](https://github.com/UE4SS-RE/RE-UE4SS) and everyone who tested camera fading in Silver Palace.
+[Source and build instructions](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/tree/v0.2.2/aurora) · [MIT license](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/blob/v0.2.2/LICENSE)

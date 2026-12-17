@@ -54,7 +54,7 @@ local function status(force)
     if not force and elapsed < nextReport then return end
     nextReport = elapsed + 2
     local data = table.concat({
-        "Censor Toggle Aurora 0.2.2 preview",
+        "Censor Toggle Aurora 0.2.2",
         "control=Aurora only", "camera=" .. stage, "view=" .. (profile or "unknown"),
         "profile source=" .. evidence, "pawn class=" .. pawnType, "camera maps=" .. mapState,
         "foot seen=" .. (seen.foot and "yes" or "no"), "mount seen=" .. (seen.mount and "yes" or "no"),

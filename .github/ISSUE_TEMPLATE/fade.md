@@ -1,5 +1,5 @@
 ---
-name: Report a fade or hotkey problem
+name: Report a visibility or compatibility problem
 about: Help reproduce a problem in Silver Palace Censor Toggle
 title: "[Censor Toggle] "
 ---
@@ -7,13 +7,15 @@ title: "[Censor Toggle] "
 Please remove your UID, account details and local paths from screenshots and logs.
 
 - Game version and region
-- UE4SS and Censor Toggle versions
-- Hotkey and Censor setting
-- Other camera or visibility mods
-- On foot or mounted
+- Censor Toggle version and loader (Aurora or legacy UE4SS)
+- Other active mods, including any that change fading or quest navigation
+- On foot or mounted, and the direction you approached the NPC
+- Does the issue persist after disabling Censor Toggle and relaunching?
 
 **Steps to reproduce**
 
 **What you expected and what happened**
 
-**Relevant [FadeToggle] lines from UE4SS.log**
+**Relevant status lines**
+
+For Aurora, check the timestamp on `SilverPalace/Saved/DragoHorse_CensorStatus.txt`. For legacy UE4SS, include the hotkey, saved setting and relevant `[FadeToggle]` lines from `UE4SS.log`.

@@ -13,7 +13,8 @@ FILES = ("FadeToggle/Scripts/main.lua", "FadeToggle/Hotkey.txt", "FadeToggle/ena
 def package():
     files = {}
     for name in FILES:
-        path = ROOT / name
+        # Keep the original UE4SS instructions inside the legacy v0.1.1 ZIP.
+        path = ROOT / ("UE4SS.md" if name == "README.md" else name)
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"Expected a local file at {path}")
         files[name] = path.read_bytes()

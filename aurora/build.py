@@ -21,8 +21,8 @@ NAV = "s_CSM_N_Navigation.luac"
 DEPENDENCY = BASE + ".luac"
 PAK = "pakchunk0-DragoHorseCensorToggle-WindowsClient_99_P.pak"
 VERSION = "0.2.2"
-RELEASE = f"SilverPalace-CensorToggle-Aurora-v{VERSION}-test.zip"
-META = {"Name": "Censor Toggle", "Version": f"{VERSION} test", "Author": "DragoHorse + Murasaki (navigation)"}
+RELEASE = f"SilverPalace-CensorToggle-Aurora-v{VERSION}.zip"
+META = {"Name": "Censor Toggle", "Version": VERSION, "Author": "DragoHorse + Murasaki (navigation)"}
 
 
 def require(ok, message):
@@ -64,7 +64,7 @@ def build(repak, upstream, license_file):
     require(sha256(base).hexdigest() == BASE_SHA, "Unexpected navigation component")
     code = (HERE / "CensorToggle.lua").read_bytes()
     code.decode("utf-8")
-    require(f"Censor Toggle Aurora {VERSION} preview".encode() in code, "Lua status version mismatch")
+    require(f'"Censor Toggle Aurora {VERSION}"'.encode() in code, "Lua status version mismatch")
     run(code, base)
     with TemporaryDirectory(dir=DIST, prefix="aurora-") as tmp:
         stage = safe(Path(tmp))
@@ -79,7 +79,7 @@ def build(repak, upstream, license_file):
         files = {
             PAK: package.read_bytes(),
             "mod.json": (json.dumps(META, indent=2) + "\n").encode(),
-            "README.md": (HERE / "README.md").read_bytes(),
+            "README.md": (ROOT / "README.md").read_bytes(),
             "LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
             "LICENSE-Murasaki.txt": license_text,
         }
@@ -100,12 +100,16 @@ def build(repak, upstream, license_file):
             run(actual, dep)
         data = buf.getvalue()
         out = safe(DIST / RELEASE)
-        if out.exists():
-            require(out.read_bytes() == data, "A different preview exists. Choose a new version first.")
-        else:
-            with out.open("xb") as f:
-                f.write(data)
-        require(out.read_bytes() == data, "ZIP write failed")
+        checksum = f"{sha256(data).hexdigest()}  {RELEASE}\n".encode("ascii")
+        outputs = {out: data, safe(DIST / (RELEASE + ".sha256")): checksum}
+        for path, content in outputs.items():
+            require(not path.exists() or path.read_bytes() == content,
+                    f"A different release file exists at {path}. Choose a new version first.")
+        for path, content in outputs.items():
+            if not path.exists():
+                with path.open("xb") as f:
+                    f.write(content)
+            require(path.read_bytes() == content, f"Write failed for {path}")
         print("Verified", out)
         print("SHA256 ZIP", sha256(data).hexdigest())
         print("SHA256 PAK", sha256(files[PAK]).hexdigest())
