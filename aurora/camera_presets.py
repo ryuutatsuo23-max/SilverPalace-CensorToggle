@@ -14,6 +14,7 @@ RELEASE = HERE.parent / 'dist/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v
 DIGEST = 'edcead66629c3e010c1c38e681203e5246630cf3786fd22f6ccd4d746b8c729e'
 STEM = 'pakchunk0-CameraUnlock-WindowsClient_99_P'
 FOOT = ('EP_EXPLORE_VELOCITY_STATE', 'EP_EXPLORE_SPEED_MODIFY')
+INDOOR = 'EP_EXPLORE_INDOOR'
 HORSE = ('EP_VEHICLE_EXPLORE_VELOCITY_STATE', 'EP_VEHICLE_EXPLORE_SPEED_MODIFY_STATE',
          'EP_VEHICLE_FLY_VELOCITY_STATE', 'EP_VEHICLE_EXPLORE_FLY_SPEED_MODIFY_STATE',
          'EP_VEHICLE_EXPLORE_FLY_SPECIAL_MOVEMENT')
@@ -131,8 +132,9 @@ class Asset:
             at = item.end
         raise ValueError(f'Unterminated {tag.name}')
 
-    def states(self):
-        names = HORSE if self.label.endswith(('VehicleHorse', 'VehicleRaceHorse')) else FOOT
+    def states(self, names=None):
+        if names is None:
+            names = HORSE if self.label.endswith(('VehicleHorse', 'VehicleRaceHorse')) else FOOT
         result = {}
         for state in names:
             needle = struct.pack('<Q', self.names.index(state))
@@ -248,5 +250,55 @@ def variant(files):
     index, result = bytearray(toc), bytearray(cas)
     totals = Counter(edit_asset(asset, result) for asset in assets(toc, cas))
     check(totals == {2: 23, 5: 2}, 'Missing camera presets')
+    list(chunks(index, result, refresh=True))
+    return {STEM+'.utoc': bytes(index), STEM+'.ucas': bytes(result)}
+
+
+def indoor_variant(centered):
+    """Apply indoor centering and zoom only to the verified centered containers."""
+    toc, cas = centered[STEM+'.utoc'], centered[STEM+'.ucas']
+    check(sha256(toc).hexdigest() == '18e526110c05a0213d66f45a287915ac8beabc7fb517d9c474b7672d23853bcb'
+          and sha256(cas).hexdigest() == 'd62288715865c58e88fcab76788d1c35987ebd7555b28b87013b3877394e1a41',
+          'Unexpected centered camera source')
+    index, result = bytearray(toc), bytearray(cas)
+    edited = set()
+    for asset in assets(toc, cas):
+        if asset.label.endswith(('VehicleHorse', 'VehicleRaceHorse')):
+            continue
+        states = asset.states((INDOOR, FOOT[0]))
+        room, walk = states[INDOOR], states[FOOT[0]]
+        zoom, ground = (asset.fields(state['ZoomCfg']) for state in (room, walk))
+        observe, outside = (asset.fields(state['ObserveCfg']) for state in (room, walk))
+        check(asset.name(room['ActivationFlag'].start) == 'ECameraContextSwitchFlag::ECSF_IN_INDOOR'
+              and asset.name(zoom['ZoomTag'].start) == 'Interior'
+              and asset.name(ground['ZoomTag'].start) == 'Ground'
+              and cas[zoom['bZoomEnabled'].start-1] == 0 and cas[ground['bZoomEnabled'].start-1] == 16
+              and unpack(cas, zoom['ZoomCurve'], 'i') == (0,)
+              and unpack(cas, ground['ZoomCurve'], 'i')[0] < 0, 'Unknown indoor zoom setup')
+        # References are local to a character package. Keep the existing Interior
+        # zoom group and let Observe take over at the close end as it does outside.
+        boolean(result, zoom['bZoomEnabled'], True)
+        set_value(result, zoom['ZoomMidValue'], struct.pack('<f', 0.5))
+        set_value(result, zoom['ZoomCurve'], cas[ground['ZoomCurve'].span()])
+        set_value(result, observe['ZoomEnterThreshold'], cas[outside['ZoomEnterThreshold'].span()])
+        side = asset.fields(room['SocketYCollisionOffsetCfg'])
+        boolean(result, side['bEnableSocketYOffset'], False)
+
+        # The dormant slots have 0.5 and 4 unit probes. Carry over the active
+        # indoor wall probe and this character's height at all three distances.
+        # Keep the existing instant wall push and the separate Observe camera.
+        default = asset.fields(room['DefaultCamera'])
+        for tag, distance in zip((zoom['CloseCamera'], zoom['MidCamera'], room['DefaultCamera']),
+                                 (120, 150, 180), strict=True):
+            shot = asset.fields(tag)
+            check(unpack(cas, shot['SpringLength'], 'f') == (150,)
+                  and cas[shot['bProbeInstantPushIn'].start-1] == 16, 'Unexpected indoor camera')
+            for key in ('CollisionProbeSize', 'ActorOffset', 'SocketOffset', 'DefaultFOV'):
+                set_value(result, shot[key], cas[default[key].span()])
+            center(asset, result, shot)
+            clear_map(result, shot['ArmLengthModifyCurves'])
+            set_value(result, shot['SpringLength'], struct.pack('<f', distance))
+        edited.add(asset.label)
+    check(len(edited) == 23, 'Incomplete indoor character set')
     list(chunks(index, result, refresh=True))
     return {STEM+'.utoc': bytes(index), STEM+'.ucas': bytes(result)}

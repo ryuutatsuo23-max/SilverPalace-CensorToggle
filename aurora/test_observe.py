@@ -5,7 +5,7 @@ CASES = {
     'matching local lens on foot from a fresh start': '''
         observe=true;fov=60;tilt=89.9;run(1);protected()
         run(130);assert(lookups==0);stop()
-        has("Censor Toggle Aurora 0.3.1")
+        has("Censor Remover Aurora 0.3.2")
         has("observe foot view=89.9 to 89.9");has("foot view=? to ?")
         has("last observe=requested profile=foot fov=60.0");has("observe starts=1")
         assert(files[log]:find("camera=observe solid requested",1,true))

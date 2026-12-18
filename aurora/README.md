@@ -1,8 +1,8 @@
-# Building Censor Toggle for Aurora
+# Building Censor Remover for Aurora
 
 See the [player guide](../README.md) for installation, compatibility and credits. Both editions use one shared visibility driver. Only [Centered + Unlocked Angles](ANGLES.md) includes the camera files.
 
-## Build v0.3.1
+## Build v0.3.2
 
 Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. For the centered build, install `blake3==1.0.12` and also place the original [v0.3.0 Unlocked Angles ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) in `dist/`. Keep the original filenames. Inputs are checked by SHA-256 before use.
 
@@ -13,7 +13,7 @@ python -B aurora/build_angles.py --repak .\repak.exe --standard
 python -B aurora/build_angles.py --repak .\repak.exe --centered
 ```
 
-Add `--check` to verify without retaining output. Both builds run 30 base, 31 angle and 13 Observe scenarios against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Both builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
+Add `--check` to verify without retaining output. Both builds run 30 base, 31 angle, 13 Observe and 59 Camera Mode and cursor scenarios against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Both builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
 
 ## Reproduce the original v0.2.2 package
 
@@ -29,6 +29,8 @@ The [original guide](STANDARD.md) stays pinned so the v0.2.2 package remains rep
 
 ## Visibility in both editions
 
+[PhotoFade.lua](PhotoFade.lua) adds Camera Mode and background handling to the hash-checked v0.3.1 driver. Protection can carry over for up to 0.50 seconds during UI entry and another 0.45 seconds while the lens settles. Dialogue and cinematic signals cancel the wait. A cursor alone cannot activate protection. When photography freezes player motion, the driver checks for a photo screen or camera signal, or for independent lens movement while the player stays still. It tracks NPC proximity to the lens and skips character contact changes. The game controls pausing and camera movement.
+
 Observe has a separate path for the local player in the normal world state. It checks ownership, timing, aim, look controls, view target and lens before requesting visibility. It skips crowd work and pauses during a combat handoff. The status report separates Observe samples from normal exploration.
 
 The builder composes [ObserveFade.lua](ObserveFade.lua) and [CombatFade.lua](CombatFade.lua) into the verified v0.2.2 driver. The fight path only uses the existing camera dither request and cleanup. It skips pedestrian scans and mesh edits. Exploration still runs the original fade logic. The shared camera flag may affect other objects that use that same flag.
@@ -43,6 +45,8 @@ Standard uses the same thresholds. At a +35° cap, a fresh 36° combat trigger c
 
 The [upstream pitch changes](https://github.com/MurasakiYou/silver-palace-bureau/blob/d27cc7eb50c03ff23c0757149b3181cecebc805d/builder/camera_unlock.py) are already in the pinned v0.3.0 camera files. [camera_presets.py](camera_presets.py) centers known exploration shots and updates the matching chunk hashes. [test_camera_presets.py](test_camera_presets.py) checks the targeted offsets, unchanged data and integrity of the resulting containers. The original marker and both Lua modules share a single PAK. The angle observer only measures the view.
 
+The indoor pass accepts only the verified centered containers. It enables the Interior zoom group at 120, 150 and 180 units and preserves the full indoor collision probe across the three shots. The verifier reconstructs the allowed edits for 23 indoor presets and their chunk hashes. Run `python -B aurora/test_camera_presets.py` to include negative tests for unknown and already edited inputs.
+
 The included MIT notices apply to their respective code. All game content belongs to its owners.
 
 ## Runtime behavior
@@ -54,6 +58,8 @@ The mod looks up NPCFlowManager through the active game instance. It requests fu
 The fallback checks four NPC classes, one group per half second. It samples up to 24 new positions per tick, tracks up to 24 nearby candidates and adjusts at most eight NPCs at once. The mounted check also covers the front and back of the mount. It leaves scenery and collision physics alone.
 
 ## Reading the status file
+
+For Camera Mode, compare `photo starts`, `photo handoffs`, `frozen check` and `photo coverage` with what you see on screen. For Alt-Tab check `cursor holds` and `cursor state`. A request records the mod's decision and cannot confirm the rendered result.
 
 The foot and mount flow lines record the last settings available for each view. In the Global 1.0.1.11 test, the game exposed the shared settings even though the individual walker list was empty. Walking NPCs stayed solid on screen. An empty crossing entry alone does not establish a failure.
 

@@ -1,7 +1,8 @@
 """Independent checks after reopening the exact UTOC and UCAS from each ZIP."""
 import struct
 from collections import Counter
-from camera_presets import (FOOT, HORSE, STEM, YAW, Asset, check, chunks, published, unpack, variant)
+from camera_presets import (FOOT, HORSE, INDOOR, STEM, YAW, Asset, check, chunks,
+                            indoor_variant, published, unpack, variant)
 
 
 def verify(files):
@@ -51,6 +52,74 @@ def verify(files):
     print(f'{packages} packages, {sum(counts.values())} states, 168 shots checked')
 
 
+def verify_indoor(centered, files):
+    """Reconstruct only the allowed field edits, including the 23 package digests."""
+    old_index, old = (centered[STEM+ext] for ext in ('.utoc', '.ucas'))
+    index, data = (files[STEM+ext] for ext in ('.utoc', '.ucas'))
+    original = list(chunks(old_index, old))
+    check(list(chunks(index, data)) == original, 'Indoor layout changed')
+    expected, expected_index = bytearray(old), bytearray(old_index)
+    labels = set()
+    shots = 0
+    for i, pos, size in original:
+        if old[pos:pos+size] == data[pos:pos+size]:
+            continue
+        src, dst = Asset(old, pos, size), Asset(data, pos, size)
+        check(src.label == dst.label and dst.label not in labels
+              and not dst.label.endswith(('VehicleHorse', 'VehicleRaceHorse')), 'Wrong indoor asset')
+        labels.add(dst.label)
+        states = dst.states((INDOOR, FOOT[0]))
+        check(src.states((INDOOR, FOOT[0])) == states, 'Indoor schema moved')
+        room = states[INDOOR]
+        zoom, obs = (dst.fields(room[name]) for name in ('ZoomCfg', 'ObserveCfg'))
+        ground = src.fields(states[FOOT[0]]['ZoomCfg'])
+        check(dst.name(zoom['ZoomTag'].start) == 'Interior'
+              and all(dst.name(dst.fields(cfg['ZoomTagName'])['ID'].start) == 'Interior'
+                      for cfg in (zoom, obs)), 'Indoor zoom group mismatch')
+        check(unpack(data, zoom['ZoomStep'], 'f')[0] > 0
+              and unpack(data, zoom['ZoomInterpSpeed'], 'f')[0] > 0
+              and unpack(data, zoom['ZoomCurve'], 'i')[0] < 0
+              and data[obs['bObserveEnabled'].start-1] == 16, 'No indoor zoom or Observe')
+        expected[zoom['bZoomEnabled'].start-1] = 16
+        expected[zoom['ZoomCurve'].span()] = old[ground['ZoomCurve'].span()]
+        expected[zoom['ZoomMidValue'].span()] = struct.pack('<f', 0.5)
+        expected[obs['ZoomEnterThreshold'].span()] = struct.pack('<f', 0)
+        side = dst.fields(room['SocketYCollisionOffsetCfg'])
+        expected[side['bEnableSocketYOffset'].start-1] = 0
+        active = src.fields(room['DefaultCamera'])
+        height = unpack(old, active['SocketOffset'], 'ddd')[2]
+        actor = unpack(old, active['ActorOffset'], 'ddd')
+        check(actor[:2] == (0, 0), 'Unexpected indoor pivot')
+        for key, length in ((zoom['CloseCamera'], 120), (zoom['MidCamera'], 150),
+                            (room['DefaultCamera'], 180)):
+            shot = dst.fields(key)
+            check(dst.name(shot['SocketControlMode'].start) == YAW
+                  and unpack(data, shot['TargetOffset'], 'ddd') == (0, 0, 0)
+                  and unpack(data, shot['SocketOffsetModifyCurve'], 'i') == (0,)
+                  and data[shot['SocketOffsetModifyCurves'].span()] == bytes(8), 'Side drift')
+            check(data[shot['bProbeInstantPushIn'].start-1] == 16
+                  and data[shot['bProbeInstantPushOut'].start-1] == 16
+                  and unpack(data, shot['CollisionProbeSize'], 'f') == (12,), 'Indoor collision probe')
+            low, high = unpack(data, shot['PitchLimit'], 'dd')
+            check(low < -89 and high > 89, 'Indoor tilt limited')
+            expected[shot['bEnableHorizontalLag'].start-1] = 0
+            expected[shot['ActorOffset'].span()] = struct.pack('<ddd', *actor)
+            expected[shot['SocketOffset'].span()] = struct.pack('<ddd', 0, 0, height)
+            expected[shot['DefaultFOV'].span()] = struct.pack('<f', 80)
+            expected[shot['CollisionProbeSize'].span()] = struct.pack('<f', 12)
+            expected[shot['SpringLength'].span()] = struct.pack('<f', length)
+            curves = shot['ArmLengthModifyCurves'].span()
+            if old[curves] != bytes(8):
+                check(len(old[curves]) == 16, 'Unknown indoor length binding')
+                expected[curves] = struct.pack('<IffI', 2, 0, 1, 0)
+            shots += 1
+    check(len(labels) == 23 and shots == 69, 'Missing indoor shots')
+    check(expected == data, 'Unrelated or missing indoor edits')
+    list(chunks(expected_index, expected, refresh=True))
+    check(expected_index == index, 'Unrelated indoor index change')
+    print('23 indoor presets, 69 shots checked, other data unchanged')
+
+
 def reject_bad_sources():
     source = published()
     for ext in ('.utoc', '.ucas'):
@@ -66,3 +135,12 @@ if __name__ == '__main__':
     source = published()
     verify(variant(source))
     reject_bad_sources()
+    centered = variant(source)
+    rooms = indoor_variant(centered)
+    verify_indoor(centered, rooms)
+    for bad in (source, rooms):
+        try:
+            indoor_variant(bad)
+        except ValueError:
+            continue
+        raise AssertionError('Accepted mismatched or already edited indoor base')

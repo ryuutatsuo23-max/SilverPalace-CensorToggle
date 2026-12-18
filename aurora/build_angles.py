@@ -9,12 +9,14 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 import build as stable
-from test_observe import run
+from test_photo import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.1"
-NAME = f"SilverPalace-CensorToggle-Aurora-v{VERSION}"
-UNLOCKED = f"SilverPalace-CensorToggle-Centered-Unlocked-Angles-Aurora-v{VERSION}"
+VERSION = "0.3.2"
+DRIVER = 'c1485a3bb8b99a7b2255328531582d3317def03c102669f195a34ac48d18c157'
+STANDARD_PAK = "pakchunk0-DragoHorseCensorRemover-WindowsClient_99_P.pak"
+NAME = f"SilverPalace-CensorRemover-Aurora-v{VERSION}"
+UNLOCKED = f"SilverPalace-CensorRemover-Centered-Unlocked-Angles-Aurora-v{VERSION}"
 STEM = "pakchunk0-CameraUnlock-WindowsClient_99_P"
 PAK = STEM + ".pak"
 MARKER = "SilverPalace/Content/Bureau/CameraUnlock.txt"
@@ -25,12 +27,12 @@ ENTRY_SHA = "39b34b86809cc2d5aecd96091c45a4c9515a1ad6b2e6545d0bcc428120354391"
 require, safe = stable.require, stable.safe
 
 
-def compose(fade):
+def compose_observe(fade):
     require(sha256(fade).hexdigest() == ENTRY_SHA and fade.rstrip().endswith(b"\nreturn Nav"),
             "Unexpected 0.2.2 entry")
     # Keep 0.2.2 reproducible. Compose the same new driver for both editions.
     code = fade.rstrip().removesuffix(b"return Nav").replace(
-        b"Censor Toggle Aurora 0.2.2", f"Censor Toggle Aurora {VERSION}".encode())
+        b"Censor Toggle Aurora 0.2.2", b"Censor Toggle Aurora 0.3.1")
     tick = code.index(b"local function tick(self, dt)")
     guard = code.index(b"    if not self.CurPlayerPos", tick)
     owner = code.index(b"    local handoff = ", guard)
@@ -77,18 +79,119 @@ return Nav
 """
 
 
+def compose(fade):
+    driver = compose_observe(fade)
+    require(sha256(driver).hexdigest() == DRIVER, 'Unexpected v0.3.1 driver')
+    module = HERE / 'PhotoFade.lua'
+    require(module.is_file() and module.resolve() == module, 'Invalid photo module')
+    code = driver.decode()
+
+    def once(old, new):
+        nonlocal code
+        require(code.count(old) == 1, 'Expected one insertion point for ' + old[:50])
+        code = code.replace(old, new)
+
+    label = 'Censor Toggle Aurora 0.3.1'
+    require(code.count(label) == 2, 'Missing status headers')
+    code = code.replace(label, 'Censor Remover Aurora ' + VERSION)
+    status = 'local function status(force)'
+    once(status, '''local origin = {}
+local background = {holds=0, check="unseen", state="unseen"}
+local photo = {starts=0, handoffs=0, handoff="unseen", wait="unseen", check="unseen", gap="none", state="unseen",
+    frozen="unseen", frozenStarts=0,
+    signal="unseen", coverage="none"}
+''' + status)
+    once('"NPC parts=" .. (next(meshes) and "adjusted" or "unchanged")',
+         '''"NPC parts=" .. (next(meshes) and "adjusted" or "unchanged"),
+        "photo starts=" .. photo.starts, "photo check=" .. photo.check,
+        "photo gap=" .. photo.gap, "photo state=" .. photo.state,
+        "photo signal=" .. photo.signal, "photo coverage=" .. photo.coverage,
+        "photo handoffs=" .. photo.handoffs, "photo handoff=" .. photo.handoff,
+        "last photo wait=" .. photo.wait,
+        "frozen check=" .. photo.frozen, "frozen starts=" .. photo.frozenStarts,
+        "cursor holds=" .. background.holds, "cursor state=" .. background.state,
+        "cursor check=" .. background.check''')
+
+    # A detached camera has no character contact axis. Keep the existing
+    # camera radius adjustment and skip all player and horse contact writes.
+    once('local function pedestrians()\n    local ok, mode, source = pcall(detectProfile)',
+         '''local function pedestrians(photoView)
+    local ok, mode, source
+    if photoView then source = "photo lens"
+    else ok, mode, source = pcall(detectProfile) end''')
+    once('    local d, v = distance2(p, center), distance2(p, eye)',
+         '''    local v = distance2(p, eye)
+    if not center then
+        if v > 1600^2 then return end
+        if record then record.walking = movement(a, record, p) end
+        if v <= 320^2 then return v, "camera" end
+        return 3000000 + v
+    end
+    local d = distance2(p, center)''')
+    # Reserve one of the 48 position reads for verifying the frozen pawn.
+    once('local last = math.min(crowd.index + 23, #crowd.list)',
+         '''local batch = not center and photo.frozen == "active" and 23 or 24
+        local last = math.min(crowd.index + batch - 1, #crowd.list)''')
+    once('''local function nearby()
+    local center = pawn:K2_GetActorLocation()
+    local eye = player.PlayerCameraManager:GetCameraLocation()
+    if distance2(center, eye) > 1000^2 then return end''',
+         '''local function nearby(eye)
+    local center
+    if not eye then
+        center = pawn:K2_GetActorLocation()
+        local manager = player.PlayerCameraManager
+        eye = manager:GetCameraLocation()
+        -- Reuse the normal proximity sample. No additional frame polling,
+        -- persistent locations, player identifiers or key reads.
+        if origin.actor ~= pawn or not origin.at or elapsed - origin.at > 0.35 then
+            origin.moved = nil
+        elseif distance2(center, origin.body) >= 1 then
+            origin.moved = elapsed
+        end
+        origin.actor, origin.body = pawn, origin.body or {}
+        origin.body.X, origin.body.Y, origin.body.Z = center.X, center.Y, center.Z
+        origin.manager, origin.cam, origin.at = manager, camera, elapsed
+        origin.X, origin.Y, origin.Z = eye.X, eye.Y, eye.Z
+        if distance2(center, eye) > 1000^2 then return end
+    end''')
+    tick = 'local function tick(self, dt)'
+    once(tick, module.read_text(encoding='utf-8') + '\n' + tick)
+    once('    update(self,dt)\n    frame(dt,stage,profile,player,pawn)',
+         '''    if dt >= 0 and dt < 0.001 then
+        local ok, delta = pcall(photoDelta, dt)
+        if ok then dt = delta end
+    elseif slowUI then
+        slowUI, lastReal = false, nil
+    end
+    update(self,dt)
+    frame(dt,stage,profile,player,pawn)''')
+    hook = '    local mode = fadeMode(self, w, pc, current, cam, dt)'
+    once(hook, hook + '''
+    mode = cursorMode(mode, w, pc, current, cam)
+    if handlePhoto(mode, self, w, pc, current, cam, dt) then return end''')
+    once('    player, lastWorld, lastFoot = nil, nil, nil',
+         '    clearLensHistory()\n    player, lastWorld, lastFoot = nil, nil, nil')
+    once('        local inspecting = stage == observeStage',
+         '''        if stage == photoStage then return reset("photo") end
+        local inspecting = stage == observeStage''')
+    return code.encode()
+
+
 def build(repak, source, check=False, *, standard):
     require((stable.ROOT / ".git").exists() and HERE.name == "aurora", "Unexpected project")
     stable.pinned(repak, stable.REPAK_SHA)
     data = stable.pinned(source, SOURCE_SHA)
     if not standard:
-        from camera_presets import published, variant
-        from test_camera_presets import verify, reject_bad_sources
+        from camera_presets import indoor_variant, published, variant
+        from test_camera_presets import verify, verify_indoor, reject_bad_sources
         stock = published()
-        pitch = variant(stock)
+        centered = variant(stock)
         reject_bad_sources()
-        verify(pitch)
-    pak_name = stable.PAK if standard else PAK
+        verify(centered)
+        pitch = indoor_variant(centered)
+        verify_indoor(centered, pitch)
+    pak_name = STANDARD_PAK if standard else PAK
     safe(DIST).mkdir(exist_ok=True)
 
     def cli(*args):
@@ -108,12 +211,12 @@ def build(repak, source, check=False, *, standard):
         require(sha256(base).hexdigest() == stable.BASE_SHA, "Dependency mismatch")
         stable.run(fade[NAV], base)
         code = compose(fade[NAV])
-        require(code.count(f'"Censor Toggle Aurora {VERSION}"'.encode()) == 2,
+        require(code.count(f'"Censor Remover Aurora {VERSION}"'.encode()) == 2,
                 "Both status headers must match the release version")
         run(code, base)
 
         payloads = {NAV: code, DEP: base}
-        meta = {**stable.META, "Version": VERSION}
+        meta = {**stable.META, "Name": "Censor Remover - Standard", "Version": VERSION}
         if not standard:
             # Retain the upstream camera basename, marker and both data files.
             marker_pak = safe(root / "marker.pak")
@@ -124,7 +227,7 @@ def build(repak, source, check=False, *, standard):
             marker = previous[MARKER]
             require(marker == b"Camera pitch limits widened to +/-89.9 degrees", "Unknown marker")
             payloads[MARKER] = marker
-            meta.update(Name="Censor Toggle + Centered Unlocked Angles",
+            meta.update(Name="Censor Remover - Centered + Unlocked Angles",
                         Author="DragoHorse + Murasaki (camera configs and navigation)")
         stage = safe(root / "files")
         for name, payload in payloads.items():
@@ -154,10 +257,10 @@ def build(repak, source, check=False, *, standard):
             require(got == payloads, "Packaged Lua or marker differs")
             if standard:
                 require(set(got) == {NAV, DEP} and set(archive.namelist()) == {
-                    stable.PAK, "mod.json", "README.md", "LICENSE.txt", "LICENSE-Murasaki.txt"
+                    STANDARD_PAK, "mod.json", "README.md", "LICENSE.txt", "LICENSE-Murasaki.txt"
                 }, "Standard edition must not contain camera overrides")
             else:
-                verify({key: archive.read(key) for key in pitch})
+                verify_indoor(centered, {key: archive.read(key) for key in pitch})
             run(got[NAV], got[DEP])
         result = buf.getvalue()
     path = safe(DIST / ((NAME if standard else UNLOCKED) + ".zip"))
