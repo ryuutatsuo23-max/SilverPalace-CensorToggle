@@ -6,7 +6,7 @@ return function(api)
     local clock,nextSample,nextWrite=0,0,0
     local mode,last,owner,target,manager="waiting"
     local failed=false
-    local records={foot={},mount={},combat={}}
+    local records={foot={},mount={},combat={},["observe foot"]={},["observe mount"]={}}
     local pitch,combat=api.pitch,api.combat
 
     local function number(n)
@@ -21,11 +21,16 @@ return function(api)
     local function report(force)
         if not force and clock<nextWrite then return end
         nextWrite=clock+2
-        local body=table.concat({"Censor Toggle Aurora 0.3.0",
+        local body=table.concat({"Censor Toggle Aurora 0.3.1",
             "control=Aurora only","state="..mode,"units=degrees, down negative, up positive",
             "held=minimum excursion sustained across four samples",
             "foot "..span(records.foot),"mount "..span(records.mount),
             "combat "..span(records.combat),
+            "observe foot "..span(records["observe foot"]),
+            "observe mount "..span(records["observe mount"]),
+            "observe starts="..closeView.starts,
+            "last observe="..closeView.last.." profile="..closeView.profile.." fov="..number(closeView.lens),
+            "last observe block="..closeView.blocked,
             "fade gate="..combat.gate, "last fight check="..combat.last,
             "combat starts="..combat.starts, "last combat exit="..combat.cut,
             "last blocked tilt="..combat.blocked.." control="..number(combat.blockInput)..
@@ -46,7 +51,9 @@ return function(api)
     end
     local function observe(dt,stage,profile,pc,pawn)
         clock=clock+math.max(0,math.min(1,dt))
-        if stage=="combat solid requested" then profile="combat"
+        local inspecting = stage == observeStage
+        if inspecting then profile = "observe " .. (profile or "unknown")
+        elseif stage=="combat solid requested" then profile="combat"
         elseif stage~="solid requested" then return reset("paused") end
         if not pc or not pawn or not records[profile] then
             return reset("paused")
@@ -66,7 +73,7 @@ return function(api)
             return reset("other view")
         end
         local fov=call(mgr,"GetFOVAngle")
-        if type(fov)~="number" or not (fov>=70 and fov<=105) or call(pawn,"IsAiming")==true then
+        if type(fov)~="number" or not (fov >= (inspecting and 59 or 70) and fov <= (inspecting and 95 or 105)) or call(pawn,"IsAiming")==true then
             return reset("special view")
         end
         if target~=view or manager~=mgr then

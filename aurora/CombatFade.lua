@@ -163,7 +163,7 @@ local function fadeMode(self, w, pc, current, cam, dt)
     if pc.IsLocalController and not localPlayer then return resetFight("other controller") end
     if pc.bCinematicMode then return resetFight("cinematic") end
     if pc.bShowMouseCursor then return resetFight("cursor") end
-    if cam:IsObserveCameraActive() then return resetFight("observe") end
+    if cam:IsObserveCameraActive() then return observeMode(w, pc, current, localPlayer, dt) end
     local states = UE.EWorldState
     local state = _SP.WorldStateSystem:GetCurrentWorldState()
     if states.EWS_Normal and state == states.EWS_Normal then
