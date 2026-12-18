@@ -9,10 +9,10 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 import build as stable
-from test_photo import run
+from test_close import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 DRIVER = 'c1485a3bb8b99a7b2255328531582d3317def03c102669f195a34ac48d18c157'
 STANDARD_PAK = "pakchunk0-DragoHorseCensorRemover-WindowsClient_99_P.pak"
 NAME = f"SilverPalace-CensorRemover-Aurora-v{VERSION}"
@@ -94,6 +94,12 @@ def compose(fade):
     label = 'Censor Toggle Aurora 0.3.1'
     require(code.count(label) == 2, 'Missing status headers')
     code = code.replace(label, 'Censor Remover Aurora ' + VERSION)
+    diagnostics = HERE / 'FightReadout.lua'
+    require(diagnostics.is_file() and diagnostics.resolve() == diagnostics, 'Invalid combat readout')
+    gate = 'local function fadeMode(self, w, pc, current, cam, dt)'
+    once(gate, diagnostics.read_text(encoding="utf-8").strip() + '\n\n' + gate)
+    report = '    combat.last = ok and why or "combat check unavailable"'
+    once(report, report + '\n    if ok then traceLowAngle(why) end')
     status = 'local function status(force)'
     once(status, '''local origin = {}
 local background = {holds=0, check="unseen", state="unseen"}
@@ -108,7 +114,10 @@ local photo = {starts=0, handoffs=0, handoff="unseen", wait="unseen", check="uns
         "photo signal=" .. photo.signal, "photo coverage=" .. photo.coverage,
         "photo handoffs=" .. photo.handoffs, "photo handoff=" .. photo.handoff,
         "last photo wait=" .. photo.wait,
+        ("photo interruptions=%d first %s last %s resumed %d"):format(
+            photo.drops or 0, photo.firstDrop or "none", photo.lastDrop or "none", photo.resumed or 0),
         "frozen check=" .. photo.frozen, "frozen starts=" .. photo.frozenStarts,
+        ("frozen close=retained %d last %dms"):format(photo.closeCount or 0, photo.closeMs or 0),
         "cursor holds=" .. background.holds, "cursor state=" .. background.state,
         "cursor check=" .. background.check''')
 
@@ -175,6 +184,8 @@ local photo = {starts=0, handoffs=0, handoff="unseen", wait="unseen", check="uns
     once('        local inspecting = stage == observeStage',
          '''        if stage == photoStage then return reset("photo") end
         local inspecting = stage == observeStage''')
+    once('            "combat starts="..combat.starts, "last combat exit="..combat.cut,',
+         '            "combat starts="..combat.starts, "last combat exit="..combat.cut,\n            lowAngleReport(),')
     return code.encode()
 
 

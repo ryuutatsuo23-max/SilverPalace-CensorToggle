@@ -138,7 +138,8 @@ local function photoScreen(pc, checkMenus)
         if name and photoClasses[name] then screen = widget end
         if checkMenus and name and (name:find("worldmap",1,true) or name:match("^umgmap")
            or name:find("photogallery",1,true) or name:find("photoalbum",1,true)
-           or name:find("inventory",1,true) or name:find("dialogue",1,true)) then
+           or name:find("inventory",1,true) or name:find("dialogue",1,true)
+           or name:match("^umgmenu") or name:match("^umgpausemenu")) then
             screen = nil
             return false, "other panel"
         end
@@ -148,6 +149,76 @@ end
 
 local function coord(x)
     return type(x) == "number" and math.abs(x) < 1e9
+end
+
+-- In a walking freeze F6 can open directly against an NPC.
+-- The usual 500 ms UI handoff already covers the first frames. Extend only
+-- existing coverage while the *same* local view is stationary. This path
+-- cannot discover actors, start photo mode or write a new dither override.
+local function closeOwner(actor, eye)
+    local record = near[actor]
+    if not record or record.expires <= elapsed then return end
+    local _, band = candidate(actor, record.class, nil, eye)
+    if band == "camera" then return record end
+end
+
+local function keepFrozenClose(f, pc, body, eye, fov)
+    if not f.walking or f.rejected or not opening or opening.lens or profile ~= "foot"
+        or stage ~= "solid requested" or f.actor ~= pawn or fov < 59 or fov > 120
+        or not next(meshes) or distance2(body, origin.body) > 160^2 then return end
+    local age = elapsed - f.start
+    local anchor = f.anchor
+    if not anchor then
+        if age >= .25 then return end
+        f.anchor = {X=body.X,Y=body.Y,Z=body.Z,at=elapsed}
+        return
+    end
+    if distance2(body, anchor) > 2^2 then
+        -- A pawn that keeps moving in a menu is not a frozen entry.
+        f.anchor = nil
+        if age >= .20 then f.rejected = true end
+        return
+    end
+    if age < .30 or elapsed - anchor.at < .15 then return end
+    if not f.close then
+        if f.tried or age > uiWait or distance2(eye, origin) > 320^2 then return end
+        f.tried = true
+        -- A map may have appeared since the first cursor frame.
+        nextScreen = 0
+    end
+    if elapsed >= nextScreen then
+        local visible, blockedBy = photoScreen(pc, true)
+        if blockedBy then return nil, blockedBy end
+        if visible then return nil, nil, true end
+    end
+    if f.close and elapsed < f.nextClose then return true end
+    -- Recheck only existing owners. Keep valid shortlist entries current
+    -- so the first pan after a long hold cannot drop them for one frame.
+    local checked, keep = {}, {}
+    for mesh, held in pairs(meshes) do
+        local actor = held.owner
+        local record = checked[actor]
+        if record == nil then
+            local ok, result = pcall(closeOwner, actor, eye)
+            record = ok and result or false
+            checked[actor] = record
+        end
+        if record and call(mesh, "IsValid") == true and call(mesh, "GetOwner") == actor
+            and field(mesh, "DitherByCameraOption") == held.wrote then
+            keep[mesh] = true
+            record.expires = elapsed + 3.5
+        end
+    end
+    if not next(keep) then return end
+    assert(restoreParts(keep))
+    if not f.close then
+        restoreField("CollisionFadeRatio")
+        nextConfig = 0
+        photo.closeCount = (photo.closeCount or 0) + 1
+        photo.closeMs = math.floor(age * 1000 + .5)
+    end
+    f.nextClose = elapsed + .20
+    return true
 end
 
 -- The walking F6 transition can leave both the pawn and navigation
@@ -208,6 +279,10 @@ local function frozenLens(w, pc, current, cam, mgr, eye, active)
         f.next = elapsed + 0.25
         return f.result
     end
+    local kept, veto, panel = keepFrozenClose(f, pc, body, eye, fov)
+    if veto then return veto end
+    if panel then return "active", "retained photo screen" end
+    f.close = kept
     -- Ignore opening animations. Require a still pawn and at least two
     -- independent lens movements after settling. A menu zoom, a single
     -- camera cut or a frozen scene with a stationary lens is insufficient.
@@ -271,6 +346,11 @@ end
 -- changes every two seconds and would otherwise miss short interruptions.
 local function finishOpening(result)
     if not opening then return end
+    if opening.close and photo.frozen == "close hold" then
+        photo.frozen = "ended"
+        if photo.check == "held close" then photo.check = "close ended" end
+        if result == "cancelled" then result = "close released" end
+    end
     local split = opening.lens or elapsed
     local uiMs = math.floor((split - opening.start) * 1000 + 0.5)
     local lensMs = math.floor((elapsed - split) * 1000 + 0.5)
@@ -354,6 +434,88 @@ local function photoLens(self, w, pc, current, cam, dt)
     return eye, mgr
 end
 
+-- A lost frame used to discard the sole proof that an
+-- unpossessed camera came from gameplay. Keep that proof briefly, never
+-- the camera or NPC edits. A fresh UI visit still needs the full handoff.
+local function samePhotoOwner(w, pc, cam, mgr)
+    if w ~= lastWorld or pc ~= player or cam ~= origin.cam or mgr ~= origin.manager
+        or call(pc, "IsValid") ~= true or call(pc, "IsLocalController") ~= true
+        or call(mgr, "IsValid") ~= true or pc.bCinematicMode
+        or field(cam, "bDialogueCameraActive") or cam:IsObserveCameraActive()
+        or activeFlag(cam) == false then return false end
+    local ui = field(UE.EWorldState, "EWS_UISystem")
+    if ui == nil or call(_SP.WorldStateSystem, "GetCurrentWorldState") ~= ui then return false end
+    local target = call(pc, "GetViewTarget")
+    if call(target, "IsValid") ~= true then return false end
+    local name = className(target)
+    return target == origin.actor or name == "SPCameraManagerProxyActor"
+        or name == "SPPhotoDummyCameraProxy" or name == "SPPhotoCameraActor"
+end
+
+local function pauseDetached(w, pc, current, cam, dt)
+    local d = detached
+    if not d or not d.last or not d.signal or frozen or opening or recovery.last
+        or not (dt > 0 and dt <= .75) then return false end
+    local edit = current ~= nil and current == origin.actor and
+        (photo.check == "cursor" or photo.check == "unconfirmed" or photo.check == "no exploration sample")
+    if not edit and (current ~= nil or (photo.check ~= "timing" and photo.check ~= "no lens")) then
+        return false
+    end
+    if not samePhotoOwner(w, pc, cam, field(pc, "PlayerCameraManager")) then return false end
+    if edit and (call(current, "IsValid") ~= true or call(current, "IsAiming") == true) then return false end
+    -- One deadline per interruption. A paused or broken clock cannot keep
+    -- refreshing it. A brief return of the original pawn also requires a
+    -- new, measured lens movement after it detaches again.
+    d.deadline = d.deadline or elapsed + .50
+    d.edit, d.stable = d.edit or edit, nil
+    return elapsed < d.deadline and elapsed - d.last <= 1
+end
+
+local function confirmDetached(w, pc, current, cam, manager, eye)
+    local d = detached
+    if d.deadline then
+        if elapsed > d.deadline or elapsed - d.last > 1 or current ~= nil
+            or not samePhotoOwner(w, pc, cam, manager) or distance2(eye, d) > 250^2 then
+            return false, "expired or changed lens"
+        end
+        if not d.stable then
+            d.stable = {X=eye.X,Y=eye.Y,Z=eye.Z,at=elapsed}
+        end
+        if elapsed - d.stable.at < .03 or (d.edit and distance2(eye, d.stable) < 5^2) then
+            return false, "checking lens"
+        end
+        -- Admission can be less than a second after opening F6. Do not
+        -- let its previous negative panel scan mask a newly opened map.
+        -- This is a single check per recovery, never a per-frame query.
+        nextScreen = 0
+        local _, blockedBy = photoScreen(pc, true)
+        if blockedBy then return false, blockedBy end
+        d.deadline, d.edit, d.stable = nil, nil, nil
+        d.revalidated = true
+    end
+    -- Once the original detached movement is proven, movingLens no longer
+    -- needs the starting XYZ. Keep only the most recent validated sample.
+    d.X, d.Y, d.Z, d.last = eye.X, eye.Y, eye.Z, elapsed
+    return true
+end
+
+local function photoInterruption(running, ok, w, pc, current, cam, dt)
+    if running then
+        photo.drops = (photo.drops or 0) + 1
+        photo.firstDrop = photo.firstDrop or photo.check
+        photo.lastDrop = photo.check
+    end
+    if ok and (running or (detached and detached.deadline)) then
+        local valid, retry = pcall(pauseDetached, w, pc, current, cam, dt)
+        if valid and retry then
+            if running then assert(release()) end
+            screen, lensManager, nextProbe = nil, nil, 0
+            return true
+        end
+    end
+    if detached and detached.deadline then clearLensHistory() end
+end
+
 local function photoTick(self, w, pc, current, cam, dt)
     local eye, manager, pending = photoLens(self, w, pc, current, cam, dt)
     if not eye then photo.check = manager; return false end
@@ -367,6 +529,14 @@ local function photoTick(self, w, pc, current, cam, dt)
         if pending ~= "awaiting detachment" and not opening.lens then
             opening.lens = elapsed
         end
+        if pending == "awaiting detachment" and frozen and frozen.close then
+            opening.close = true
+            photo.frozen = "close hold"
+            photo.check, photo.signal = "held close", "walking close"
+            photo.handoff, photo.coverage = "close hold", "retained mesh"
+            resetFight("photo handoff")
+            return true
+        end
         local age = elapsed - opening.start
         if age >= uiWait + lensWait or (not opening.lens and age >= uiWait)
             or (opening.lens and elapsed - opening.lens >= lensWait) then
@@ -376,6 +546,14 @@ local function photoTick(self, w, pc, current, cam, dt)
         photo.handoff = "pending"
         resetFight("photo handoff")
         return true
+    end
+
+    if detached and detached.signal then
+        local accepted, why = confirmDetached(w, pc, current, cam, manager, eye)
+        if not accepted then
+            photo.check = why
+            return why == "checking lens"
+        end
     end
     local entering = stage ~= photoStage or camera ~= cam or manager ~= lensManager
     if entering then
@@ -419,6 +597,10 @@ local function photoTick(self, w, pc, current, cam, dt)
             photo.handoffs = photo.handoffs + 1
         end
         photo.starts = photo.starts + 1
+        if detached and detached.revalidated then
+            photo.resumed = (photo.resumed or 0) + 1
+            detached.revalidated = nil
+        end
         if frozen and frozen.signal then photo.frozenStarts = photo.frozenStarts + 1 end
     end
     stage, photo.check = photoStage, "requested"
@@ -430,7 +612,7 @@ local function handlePhoto(mode, self, w, pc, current, cam, dt)
     local running = stage == photoStage
     local uiCursor = combat.gate == "cursor" and background.state == "UI"
     local possible = not mode and (combat.gate == "no local player" or combat.gate == "other world state"
-        or (uiCursor and (stage == "solid requested" or frozen ~= nil)))
+        or (uiCursor and (stage == "solid requested" or frozen ~= nil or (detached and detached.signal))))
     if possible and (running or opening or elapsed >= nextProbe or
         (frozen and combat.gate == "no local player")) then
         local ok, active = pcall(photoTick, self, w, pc, current, cam, dt)
@@ -439,6 +621,7 @@ local function handlePhoto(mode, self, w, pc, current, cam, dt)
             photo.check = "photo call failed"
             assert(release())
         end
+        if photoInterruption(running, ok, w, pc, current, cam, dt) then return false end
         if frozen and photo.check ~= "cursor" and photo.check ~= "awaiting detachment" then
             frozen = nil
         end
@@ -451,6 +634,7 @@ local function handlePhoto(mode, self, w, pc, current, cam, dt)
         nextProbe = elapsed + (ok and (tracking and 0.05 or 0.20) or 2)
         if photo.check == "awaiting detachment" then nextProbe = 0 end
     elseif not possible then
+        if detached and detached.deadline then clearLensHistory() end
         frozen = nil
         -- The UI can claim the cursor just before F6 releases the pawn.
         -- Allow that short handoff to carry a sample, never an active write.
