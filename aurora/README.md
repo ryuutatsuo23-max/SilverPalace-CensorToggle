@@ -2,7 +2,7 @@
 
 See the [player guide](../README.md) for installation, compatibility and credits. Both editions use one shared visibility driver. Only [Centered + Unlocked Angles](ANGLES.md) includes the camera files.
 
-## Build v0.3.2
+## Build v0.3.3
 
 Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. For the centered build, install `blake3==1.0.12` and also place the original [v0.3.0 Unlocked Angles ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) in `dist/`. Keep the original filenames. Inputs are checked by SHA-256 before use.
 
@@ -13,7 +13,7 @@ python -B aurora/build_angles.py --repak .\repak.exe --standard
 python -B aurora/build_angles.py --repak .\repak.exe --centered
 ```
 
-Add `--check` to verify without retaining output. Both builds run 30 base, 31 angle, 13 Observe and 59 Camera Mode and cursor scenarios against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Both builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
+Add `--check` to verify without retaining output. Both builds run 30 base, 31 angle, 13 Observe 59 Camera Mode and cursor scenarios and 74 additional regression cases against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Both builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
 
 ## Reproduce the original v0.2.2 package
 
@@ -30,6 +30,8 @@ The [original guide](STANDARD.md) stays pinned so the v0.2.2 package remains rep
 ## Visibility in both editions
 
 [PhotoFade.lua](PhotoFade.lua) adds Camera Mode and background handling to the hash-checked v0.3.1 driver. Protection can carry over for up to 0.50 seconds during UI entry and another 0.45 seconds while the lens settles. Dialogue and cinematic signals cancel the wait. A cursor alone cannot activate protection. When photography freezes player motion, the driver checks for a photo screen or camera signal, or for independent lens movement while the player stays still. It tracks NPC proximity to the lens and skips character contact changes. The game controls pausing and camera movement.
+
+While the F6 lens is still, a walking freeze may retain existing coverage for a verified nearby NPC. The hold requires walking history, matching ownership, stable camera and player positions, and continuing proximity. It hands off to the normal photo detector when the lens moves. The `frozen close` field counts these holds. Animated F6 can revalidate a detached lens after a short gap. `photo interruptions` counts interruptions and recoveries. [FightReadout.lua](FightReadout.lua) records steep combat angles without changing the combat thresholds.
 
 Observe has a separate path for the local player in the normal world state. It checks ownership, timing, aim, look controls, view target and lens before requesting visibility. It skips crowd work and pauses during a combat handoff. The status report separates Observe samples from normal exploration.
 
