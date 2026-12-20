@@ -1,8 +1,30 @@
 """Independent checks after reopening the exact UTOC and UCAS from each ZIP."""
 import struct
 from collections import Counter
-from camera_presets import (FOOT, HORSE, INDOOR, STEM, YAW, Asset, check, chunks,
+from camera_presets import (FOOT, HORSE, INDOOR, STEM, YAW, Asset, assets, check, chunks,
                             indoor_variant, published, unpack, variant)
+
+
+def verify_original(files):
+    """Keep the original Free Camera Pitch configuration, including its dynamic offsets."""
+    source = published()
+    names = (STEM+'.utoc', STEM+'.ucas')
+    check(files == {name: source[name] for name in names}, 'Original framing data changed')
+    index, data = (files[name] for name in names)
+    counts = Counter()
+    for asset in assets(index, data):
+        mounted = asset.label.endswith(('VehicleHorse', 'VehicleRaceHorse'))
+        for name, state in asset.states(HORSE if mounted else (*FOOT, INDOOR)).items():
+            zoom = asset.fields(state['ZoomCfg'])
+            for frame in (zoom['CloseCamera'], zoom['MidCamera'], state['DefaultCamera']):
+                shot = asset.fields(frame)
+                low, high = unpack(data, shot['PitchLimit'], 'dd')
+                check(abs(low+89.9) < .001 and abs(high-89.9) < .001, 'Unexpected tilt limits')
+                if frame == state['DefaultCamera'] and name == FOOT[0]:
+                    check(unpack(data, shot['SocketOffset'], 'ddd')[1] != 0, 'Lost shoulder offset')
+                counts['mounted' if mounted else 'indoor' if name == INDOOR else 'outdoor'] += 1
+    check(counts == {'mounted': 30, 'indoor': 69, 'outdoor': 138}, 'Missing angle presets')
+    print('237 shots checked, original Unlocked Angles camera files unchanged')
 
 
 def verify(files):
@@ -133,11 +155,18 @@ def reject_bad_sources():
 
 if __name__ == '__main__':
     source = published()
-    verify(variant(source))
+    verify_original({STEM+ext: source[STEM+ext] for ext in ('.utoc', '.ucas')})
     reject_bad_sources()
     centered = variant(source)
+    verify(centered)
     rooms = indoor_variant(centered)
     verify_indoor(centered, rooms)
+    for altered in (centered, rooms):
+        try:
+            verify_original(altered)
+        except ValueError:
+            continue
+        raise AssertionError('Accepted centering in the original framing edition')
     for bad in (source, rooms):
         try:
             indoor_variant(bad)

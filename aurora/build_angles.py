@@ -1,4 +1,4 @@
-"""Build either Aurora edition with the same tested fade driver."""
+"""Build a selected Aurora edition with the same tested fade driver."""
 from argparse import ArgumentParser
 from hashlib import sha256
 from io import BytesIO
@@ -17,6 +17,7 @@ DRIVER = 'c1485a3bb8b99a7b2255328531582d3317def03c102669f195a34ac48d18c157'
 STANDARD_PAK = "pakchunk0-DragoHorseCensorRemover-WindowsClient_99_P.pak"
 NAME = f"SilverPalace-CensorRemover-Aurora-v{VERSION}"
 UNLOCKED = f"SilverPalace-CensorRemover-Centered-Unlocked-Angles-Aurora-v{VERSION}"
+ORIGINAL = f"SilverPalace-CensorRemover-Original-Framing-Unlocked-Angles-Aurora-v{VERSION}"
 STEM = "pakchunk0-CameraUnlock-WindowsClient_99_P"
 PAK = STEM + ".pak"
 MARKER = "SilverPalace/Content/Bureau/CameraUnlock.txt"
@@ -189,19 +190,24 @@ local photo = {starts=0, handoffs=0, handoff="unseen", wait="unseen", check="uns
     return code.encode()
 
 
-def build(repak, source, check=False, *, standard):
+def build(repak, source, check=False, *, standard, original_angles=False):
     require((stable.ROOT / ".git").exists() and HERE.name == "aurora", "Unexpected project")
+    require(not (standard and original_angles), "Choose one camera edition")
     stable.pinned(repak, stable.REPAK_SHA)
     data = stable.pinned(source, SOURCE_SHA)
     if not standard:
         from camera_presets import indoor_variant, published, variant
-        from test_camera_presets import verify, verify_indoor, reject_bad_sources
+        from test_camera_presets import verify, verify_indoor, verify_original, reject_bad_sources
         stock = published()
-        centered = variant(stock)
-        reject_bad_sources()
-        verify(centered)
-        pitch = indoor_variant(centered)
-        verify_indoor(centered, pitch)
+        if original_angles:
+            pitch = {STEM+ext: stock[STEM+ext] for ext in (".utoc", ".ucas")}
+            verify_original(pitch)
+        else:
+            centered = variant(stock)
+            reject_bad_sources()
+            verify(centered)
+            pitch = indoor_variant(centered)
+            verify_indoor(centered, pitch)
     pak_name = STANDARD_PAK if standard else PAK
     safe(DIST).mkdir(exist_ok=True)
 
@@ -238,7 +244,8 @@ def build(repak, source, check=False, *, standard):
             marker = previous[MARKER]
             require(marker == b"Camera pitch limits widened to +/-89.9 degrees", "Unknown marker")
             payloads[MARKER] = marker
-            meta.update(Name="Censor Remover - Centered + Unlocked Angles",
+            framing = "Original Framing" if original_angles else "Centered"
+            meta.update(Name=f"Censor Remover - {framing} + Unlocked Angles",
                         Author="DragoHorse + Murasaki (camera configs and navigation)")
         stage = safe(root / "files")
         for name, payload in payloads.items():
@@ -248,6 +255,8 @@ def build(repak, source, check=False, *, standard):
         pak = safe(root / pak_name)
         cli("pack", "--version", "V11", "--mount-point", "../../../", stage, pak)
         guide = stable.ROOT / "README.md" if standard else HERE / "ANGLES.md"
+        if original_angles:
+            guide = HERE / "ORIGINAL-ANGLES.md"
         files = {pak_name: pak.read_bytes(),
                  "mod.json": (json.dumps(meta, indent=2) + "\n").encode(),
                  "README.md": guide.read_text(encoding="utf-8").encode(),
@@ -270,11 +279,14 @@ def build(repak, source, check=False, *, standard):
                 require(set(got) == {NAV, DEP} and set(archive.namelist()) == {
                     STANDARD_PAK, "mod.json", "README.md", "LICENSE.txt", "LICENSE-Murasaki.txt"
                 }, "Standard edition must not contain camera overrides")
+            elif original_angles:
+                verify_original({key: archive.read(key) for key in pitch})
             else:
                 verify_indoor(centered, {key: archive.read(key) for key in pitch})
             run(got[NAV], got[DEP])
         result = buf.getvalue()
-    path = safe(DIST / ((NAME if standard else UNLOCKED) + ".zip"))
+    filename = NAME if standard else ORIGINAL if original_angles else UNLOCKED
+    path = safe(DIST / (filename + ".zip"))
     digest = sha256(result).hexdigest()
     outputs = {path: result, safe(path.with_suffix(".zip.sha256")): f"{digest}  {path.name}\n".encode()}
     if not check:
@@ -299,5 +311,7 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--standard", action="store_true", help="Keep the original camera limits")
     group.add_argument("--centered", action="store_true", help="Center the unlocked camera presets")
+    group.add_argument("--original-angles", action="store_true", help="Widen tilt and retain original framing")
     args = parser.parse_args()
-    build(args.repak.absolute(), args.source.absolute(), args.check, standard=args.standard)
+    build(args.repak.absolute(), args.source.absolute(), args.check, standard=args.standard,
+          original_angles=args.original_angles)

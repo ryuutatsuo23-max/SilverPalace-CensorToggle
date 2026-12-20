@@ -1,19 +1,20 @@
 # Building Censor Remover for Aurora
 
-See the [player guide](../README.md) for installation, compatibility and credits. Both editions use one shared visibility driver. Only [Centered + Unlocked Angles](ANGLES.md) includes the camera files.
+See the [player guide](../README.md) for installation, compatibility and credits. All editions share the visibility driver. [Original Framing + Unlocked Angles](ORIGINAL-ANGLES.md) keeps the original pitch mod's offsets and zoom settings. [Centered + Unlocked Angles](ANGLES.md) also changes framing and indoor zoom.
 
 ## Build v0.3.3
 
-Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. For the centered build, install `blake3==1.0.12` and also place the original [v0.3.0 Unlocked Angles ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) in `dist/`. Keep the original filenames. Inputs are checked by SHA-256 before use.
+Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. For either angles build, install `blake3==1.0.12` and also place the original [v0.3.0 Unlocked Angles ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) in `dist/`. Keep the original filenames. Inputs are checked by SHA-256 before use.
 
 From the repository root, with repak in the current folder, run the command for your edition.
 
 ```powershell
 python -B aurora/build_angles.py --repak .\repak.exe --standard
+python -B aurora/build_angles.py --repak .\repak.exe --original-angles
 python -B aurora/build_angles.py --repak .\repak.exe --centered
 ```
 
-Add `--check` to verify without retaining output. Both builds run 30 base, 31 angle, 13 Observe 59 Camera Mode and cursor scenarios and 74 additional regression cases against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Both builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
+Add `--check` to verify without retaining output. Each build runs 30 base, 31 angle, 13 Observe, 59 Camera Mode and cursor scenarios and 74 additional regression cases against the composed script and the reopened package. Standard rejects extra PAK entries and camera containers. Original Framing checks 237 shots and both camera files against the pinned pitch release. Builds run offline and write the ZIP and checksum under `dist/`. They leave the game installation alone.
 
 ## Reproduce the original v0.2.2 package
 
@@ -27,7 +28,7 @@ The builder verifies the SHA-256 of each input, checks the navigation dependency
 
 The [original guide](STANDARD.md) stays pinned so the v0.2.2 package remains reproducible.
 
-## Visibility in both editions
+## Visibility in all editions
 
 [PhotoFade.lua](PhotoFade.lua) adds Camera Mode and background handling to the hash-checked v0.3.1 driver. Protection can carry over for up to 0.50 seconds during UI entry and another 0.45 seconds while the lens settles. Dialogue and cinematic signals cancel the wait. A cursor alone cannot activate protection. When photography freezes player motion, the driver checks for a photo screen or camera signal, or for independent lens movement while the player stays still. It tracks NPC proximity to the lens and skips character contact changes. The game controls pausing and camera movement.
 
