@@ -4,6 +4,8 @@ See the [player guide](../README.md) for installation, compatibility and credits
 
 ## Build v0.3.3
 
+Original Framing was added after the initial v0.3.3 release. Use this checkout to build all three editions. The [packaged Standard guide](STANDARD-v0.3.3.md) stays pinned to preserve the original ZIP while the repository documentation evolves.
+
 Use Python 3.12 or later, Lupa with Lua 5.4 and repak 0.2.3 for Windows. Put the [original v0.2.2 ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.2.2/SilverPalace-CensorToggle-Aurora-v0.2.2.zip) in `dist/` or specify it with `--source`. For either angles build, install `blake3==1.0.12` and also place the original [v0.3.0 Unlocked Angles ZIP](https://github.com/ryuutatsuo23-max/SilverPalace-CensorToggle/releases/download/v0.3.0/SilverPalace-CensorToggle-Unlocked-Angles-Aurora-v0.3.0.zip) in `dist/`. Keep the original filenames. Inputs are checked by SHA-256 before use.
 
 From the repository root, with repak in the current folder, run the command for your edition.

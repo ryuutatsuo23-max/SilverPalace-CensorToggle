@@ -254,7 +254,7 @@ def build(repak, source, check=False, *, standard, original_angles=False):
             dest.write_bytes(payload)
         pak = safe(root / pak_name)
         cli("pack", "--version", "V11", "--mount-point", "../../../", stage, pak)
-        guide = stable.ROOT / "README.md" if standard else HERE / "ANGLES.md"
+        guide = HERE / "STANDARD-v0.3.3.md" if standard else HERE / "ANGLES.md"
         if original_angles:
             guide = HERE / "ORIGINAL-ANGLES.md"
         files = {pak_name: pak.read_bytes(),
