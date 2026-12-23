@@ -218,12 +218,44 @@ for condition in ['cam.bDialogueCameraActive=true', 'observe=true', 'pc.bCinemat
     """ + condition + ';run(20);unheld();stop()'
 
 
+SEAT = """
+    UE.EWorldState.EWS_Interactive=17
+    UE.ECharacterInteractionState={SitChair=19}
+    function pc.Pawn:GetVelocity()return {X=0,Y=0,Z=0} end
+    observe=false;run(30);state=17;tilt=84
+"""
+CASES.update({
+    'steep seated view survives focus and releases on level': SEAT + """
+        run(120);assert(cam.solid);pc.bShowMouseCursor=true;run(60);assert(cam.solid)
+        pc.bShowMouseCursor=false;tilt=12;run(5);assert(not cam.solid);stop()
+    """,
+    'no new request during cursor': SEAT + """
+        tilt=0;run(80);pc.bShowMouseCursor=true;tilt=84;run(120);assert(not cam.solid);stop()
+    """,
+    'reject known non-chair interaction': SEAT + """
+        pc.Pawn.CharacterInteractionState=23;run(120);assert(not cam.solid);stop()
+    """,
+    'chair identified independently of pitch': SEAT + """
+        pc.Pawn.CharacterInteractionState=19;tilt=0;run(120);assert(cam.solid)
+        pc.bCinematicMode=true;run(4);assert(not cam.solid);stop()
+    """,
+    'interaction getter failure': SEAT + """
+        function pc.Pawn:GetCharacterInteractionState()error("failed")end
+        run(120);assert(not cam.solid);stop()
+    """,
+    'target change while away': SEAT + """
+        run(120);assert(cam.solid);pc.bShowMouseCursor=true;target=makeActor(4)
+        run(30);assert(not cam.solid);stop()
+    """,
+})
+
+
 def run(code, base):
     # Reuse the previous version's fixtures with the new expected header.
     observe = photo.observe
     original = observe.CASES
     try:
-        observe.CASES = {k: v.replace("Censor Remover Aurora 0.3.2", "Censor Remover Aurora 0.3.3")
+        observe.CASES = {k: v.replace("Censor Remover Aurora 0.3.2", "Censor Remover Aurora 0.3.4")
                          for k, v in original.items()}
         photo.run(code, base)
     finally:

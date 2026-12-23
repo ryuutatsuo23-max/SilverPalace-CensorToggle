@@ -1,6 +1,6 @@
-# Censor Remover v0.3.3 | Original Framing + Unlocked Angles
+# Censor Remover v0.3.4 | Original Framing + Unlocked Angles
 
-Keep the familiar off-center camera and tilt up or down by up to 89.9° on foot and mounted. The game still handles zoom, indoor framing and camera collision. This edition includes the full visibility mod and the v0.3.3 F6 fixes.
+Keep the familiar off-center camera and tilt up or down by up to 89.9° on foot and mounted. The game still handles zoom, indoor framing and camera collision. This edition includes the full visibility mod and seated visibility at steep angles, including when you switch windows.
 
 **Use one edition at a time.** Close Silver Palace and disable Camera+, other Censor Remover or Censor Toggle editions, Solid Characters and overlapping camera or navigation mods.
 

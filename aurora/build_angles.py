@@ -12,7 +12,7 @@ import build as stable
 from test_close import run
 
 HERE, DIST = stable.HERE, stable.DIST
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 DRIVER = 'c1485a3bb8b99a7b2255328531582d3317def03c102669f195a34ac48d18c157'
 STANDARD_PAK = "pakchunk0-DragoHorseCensorRemover-WindowsClient_99_P.pak"
 NAME = f"SilverPalace-CensorRemover-Aurora-v{VERSION}"
@@ -187,6 +187,23 @@ local photo = {starts=0, handoffs=0, handoff="unseen", wait="unseen", check="uns
         local inspecting = stage == observeStage''')
     once('            "combat starts="..combat.starts, "last combat exit="..combat.cut,',
          '            "combat starts="..combat.starts, "last combat exit="..combat.cut,\n            lowAngleReport(),')
+    seat = HERE / "SeatFade.lua"
+    require(seat.is_file() and seat.resolve() == seat, "Invalid seat module")
+    tick = 'local function tick(self, dt)'
+    once(tick, seat.read_text(encoding="utf-8").strip() + '\n' + tick + '\n    seatSolid=false')
+    once('    if not mode then return suspend("paused") end', """    if not mode and stage=="paused" and (combat.gate=="other world state"
+        or (combat.gate=="cursor" and background.state=="other" and w==world and pc==player
+            and current==pawn and cam==camera))
+        and not opening and not detached and not holdingCursor and dt<=.35 and seatGate then
+        local ok,allowed=pcall(seatGate,w,pc,current,cam,combat.gate=="cursor")
+        if ok and allowed then mode="seated" end
+    end
+    if not mode then return suspend("paused") end""")
+    once('    if mode == "observe" then return markObserve() end', """    if mode=="seated" then
+        stage,seatSolid="paused",true
+        return
+    end
+    if mode == "observe" then return markObserve() end""")
     return code.encode()
 
 
@@ -254,7 +271,7 @@ def build(repak, source, check=False, *, standard, original_angles=False):
             dest.write_bytes(payload)
         pak = safe(root / pak_name)
         cli("pack", "--version", "V11", "--mount-point", "../../../", stage, pak)
-        guide = HERE / "STANDARD-v0.3.3.md" if standard else HERE / "ANGLES.md"
+        guide = HERE / "STANDARD-v0.3.4.md" if standard else HERE / "ANGLES.md"
         if original_angles:
             guide = HERE / "ORIGINAL-ANGLES.md"
         files = {pak_name: pak.read_bytes(),
